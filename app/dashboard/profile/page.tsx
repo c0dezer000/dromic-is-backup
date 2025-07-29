@@ -64,13 +64,7 @@ export default async function ProfilePage() {
                 <div>
                   <label className="text-sm font-medium text-gray-500">User Level</label>
                   <div className="mt-1 text-sm text-gray-900">
-                    {session.user.userLevel?.position}
-                  </div>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-500">Member Since</label>
-                  <div className="mt-1 text-sm text-gray-900">
-                    {new Date(profile.created_at).toLocaleDateString()}
+                    {session.user.userLevel?.position || 'No position assigned'}
                   </div>
                 </div>
               </div>

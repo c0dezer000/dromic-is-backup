@@ -2,7 +2,8 @@ import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 
-export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const session = await auth()
     
@@ -31,7 +32,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     updateData.updated_at = new Date()
 
     const updatedUser = await db.account.update({
-      where: { id: params.id },
+      where: { id },
       data: updateData,
       include: {
         profile: true,
@@ -52,7 +53,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const session = await auth()
     
@@ -66,7 +68,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     }
 
     // Prevent self-deletion
-    if (params.id === session.user.id) {
+    if (id === session.user.id) {
       return Response.json(
         { error: 'Cannot delete your own account' },
         { status: 400 }
@@ -75,7 +77,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
 
     // Get user to delete their profile as well
     const user = await db.account.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: { profile: true },
     })
 
@@ -88,7 +90,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
 
     // Delete account (profile will be deleted due to cascade)
     await db.account.delete({
-      where: { id: params.id },
+      where: { id },
     })
 
     return Response.json(
@@ -104,14 +106,15 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   try {
     const session = await auth()
     
     // Check if user has admin privileges or is requesting their own data
     if (!session?.user?.userLevel?.position || 
         (!['National', 'Regional'].includes(session.user.userLevel.position) && 
-         session.user.id !== params.id)) {
+         session.user.id !== id)) {
       return Response.json(
         { error: 'Unauthorized' },
         { status: 403 }
@@ -119,7 +122,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     }
 
     const user = await db.account.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: {
         profile: true,
         user_level: true,

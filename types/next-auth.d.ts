@@ -8,7 +8,7 @@ declare module 'next-auth' {
       email: string
       name: string
       profileId: string
-      userLevel: user_level
+      userLevel: user_level | null
     }
   }
 
@@ -17,13 +17,13 @@ declare module 'next-auth' {
     email: string
     name: string
     profileId: string
-    userLevel: user_level
+    userLevel: user_level | null
   }
 }
 
 declare module 'next-auth/jwt' {
   interface JWT {
     profileId: string
-    userLevel: user_level
+    userLevel: user_level | null
   }
 }

@@ -46,9 +46,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         return {
           id: user.id,
-          email: user.email,
-          name: user.profile ? `${user.profile.first_name} ${user.profile.last_name}` : user.username || user.email,
-          profileId: user.profileId,
+          email: user.email || user.username || '',
+          name: user.profile ? `${user.profile.firstname} ${user.profile.lastname}` : user.username || user.email || '',
+          profileId: user.profileId || '',
           userLevel: user.user_level,
         }
       },
@@ -63,7 +63,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token
     },
     async session({ session, token }) {
-      if (token) {
+      if (token && token.sub) {
         session.user.id = token.sub
         session.user.profileId = token.profileId as string
         session.user.userLevel = token.userLevel as any

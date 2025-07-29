@@ -31,8 +31,8 @@ import { MoreHorizontal, Edit, Trash2 } from 'lucide-react'
 import type { account, profile, user_level } from '@prisma/client'
 
 type UserWithRelations = account & {
-  profile: profile
-  user_level: user_level
+  profile: profile | null
+  user_level: user_level | null
 }
 
 interface UsersTableProps {
@@ -125,18 +125,18 @@ export function UsersTable({ users, userLevels }: UsersTableProps) {
           {users.map((user) => (
             <TableRow key={user.id}>
               <TableCell className="font-medium">
-                {user.profile.firstname} {user.profile.lastname}
+                {user.profile?.firstname || 'N/A'} {user.profile?.lastname || ''}
               </TableCell>
               <TableCell>{user.email}</TableCell>
               <TableCell>
                 <div className="text-sm">
-                  <div>{user.profile.city}, {user.profile.province}</div>
-                  <div className="text-gray-500">{user.profile.region}</div>
+                  <div>{user.profile?.city || 'N/A'}, {user.profile?.province || 'N/A'}</div>
+                  <div className="text-gray-500">{user.profile?.region || 'N/A'}</div>
                 </div>
               </TableCell>
               <TableCell>
                 <Select
-                  value={user.user_levelId}
+                  value={user.user_levelId || ''}
                   onValueChange={(value) => handleUserLevelChange(user.id, value)}
                   disabled={isLoading === user.id}
                 >
@@ -154,7 +154,7 @@ export function UsersTable({ users, userLevels }: UsersTableProps) {
               </TableCell>
               <TableCell>
                 <Select
-                  value={user.status}
+                  value={user.status || ''}
                   onValueChange={(value) => handleStatusChange(user.id, value)}
                   disabled={isLoading === user.id}
                 >
@@ -168,7 +168,7 @@ export function UsersTable({ users, userLevels }: UsersTableProps) {
                 </Select>
               </TableCell>
               <TableCell>
-                {new Date(user.created_at).toLocaleDateString()}
+                {user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}
               </TableCell>
               <TableCell className="text-right">
                 <DropdownMenu>

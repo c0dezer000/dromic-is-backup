@@ -39,7 +39,6 @@ export async function PUT(request: NextRequest) {
         barangay,
         job_title: jobTitle,
         division,
-        updated_at: new Date(),
       },
     })
 

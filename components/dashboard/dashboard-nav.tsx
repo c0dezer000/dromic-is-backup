@@ -15,13 +15,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { User, Settings, LogOut, Menu, X } from 'lucide-react'
 
+import type { user_level } from '@prisma/client'
+
 interface DashboardNavProps {
   user: {
     name?: string | null
     email?: string | null
-    userLevel?: {
-      position: string
-    }
+    userLevel?: user_level | null
   }
 }
 
@@ -82,7 +82,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
                       {user.email}
                     </p>
                     <p className="text-xs leading-none text-muted-foreground">
-                      {user.userLevel?.position}
+                      {user.userLevel?.position || 'No position assigned'}
                     </p>
                   </div>
                 </DropdownMenuLabel>
@@ -146,7 +146,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
               <div className="ml-3">
                 <div className="text-base font-medium text-gray-800">{user.name}</div>
                 <div className="text-sm font-medium text-gray-500">{user.email}</div>
-                <div className="text-sm font-medium text-gray-500">{user.userLevel?.position}</div>
+                <div className="text-sm font-medium text-gray-500">{user.userLevel?.position || 'No position assigned'}</div>
               </div>
             </div>
             <div className="mt-3 space-y-1">

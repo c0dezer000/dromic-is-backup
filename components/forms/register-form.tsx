@@ -27,11 +27,7 @@ export function RegisterForm() {
   const router = useRouter()
 
   const form = useForm<RegisterInput>({
-    resolver: zodResolver(
-      currentStep === 1 ? step1Schema :
-      currentStep === 2 ? step2Schema :
-      step3Schema
-    ),
+    resolver: zodResolver(registerSchema),
     defaultValues: {
       username: '',
       email: '',
@@ -56,7 +52,15 @@ export function RegisterForm() {
   })
 
   const nextStep = async () => {
-    const isValid = await form.trigger()
+    let fieldsToValidate: (keyof RegisterInput)[] = []
+    
+    if (currentStep === 1) {
+      fieldsToValidate = ['username', 'email', 'password', 'confirmPassword', 'termsAccepted']
+    } else if (currentStep === 2) {
+      fieldsToValidate = ['firstName', 'lastName']
+    }
+    
+    const isValid = await form.trigger(fieldsToValidate)
     if (isValid) {
       const currentData = form.getValues()
       setStepData(prev => ({ ...prev, ...currentData }))
@@ -106,12 +110,12 @@ export function RegisterForm() {
   if (success) {
     return (
       <div className="w-full space-y-6">
-        <Card className="border-0 shadow-lg">
+        <Card className="border border-neutral-300 shadow-sm">
           <CardContent className="p-8 text-center">
-            <div className="text-green-600 text-lg font-semibold mb-2">
+            <div className="text-success text-lg font-semibold mb-3 leading-7">
               Registration Successful!
             </div>
-            <p className="text-sm text-gray-600">
+            <p className="text-base text-neutral-500 leading-6">
               Redirecting to login page...
             </p>
           </CardContent>
@@ -129,20 +133,20 @@ export function RegisterForm() {
   return (
     <div className="w-full space-y-6">
       {/* Header */}
-      <div className="text-center space-y-4">
+      <div className="text-center space-y-6">
         {/* Step Indicators */}
         <div className="flex items-center justify-center space-x-4">
           {steps.map((step, index) => (
             <div key={step.number} className="flex items-center">
               <div className={`
-                w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium
-                ${step.active ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'}
+                w-12 h-12 rounded-full flex items-center justify-center text-sm font-semibold transition-colors
+                ${step.active ? 'bg-dromic-red-500 text-white' : 'bg-neutral-300 text-neutral-500'}
               `}>
                 {step.number}
               </div>
               {index < steps.length - 1 && (
-                <div className={`w-16 h-px mx-2 ${
-                  currentStep > step.number ? 'bg-blue-600' : 'bg-gray-200'
+                <div className={`w-16 h-px mx-2 transition-colors ${
+                  currentStep > step.number ? 'bg-dromic-red-500' : 'bg-neutral-300'
                 }`} />
               )}
             </div>
@@ -150,20 +154,20 @@ export function RegisterForm() {
         </div>
         
         <div>
-          <h1 className="text-2xl font-semibold text-blue-600">Create Account</h1>
-          <p className="text-gray-600">
+          <h1 className="text-2xl font-bold text-neutral-900 leading-8">Create Account</h1>
+          <p className="text-base text-neutral-500 leading-6">
             Step {currentStep}: {steps[currentStep - 1].title}
           </p>
         </div>
       </div>
 
       {/* Registration Form */}
-      <Card className="border-0 shadow-lg">
+      <Card className="border border-neutral-300 shadow-sm">
         <CardContent className="p-8">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(currentStep === 3 ? onSubmit : nextStep)} className="space-y-6">
               {error && (
-                <div className="text-sm text-red-600 bg-red-50 p-3 rounded-lg border border-red-200">
+                <div className="text-sm text-error bg-error/10 p-4 rounded-lg border border-error/20">
                   {error}
                 </div>
               )}
@@ -178,10 +182,10 @@ export function RegisterForm() {
                       <FormItem>
                         <FormControl>
                           <div className="relative">
-                            <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                            <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5" />
                             <Input 
                               placeholder="Username *"
-                              className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="pl-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </div>
@@ -198,11 +202,11 @@ export function RegisterForm() {
                       <FormItem>
                         <FormControl>
                           <div className="relative">
-                            <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                            <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5" />
                             <Input 
                               type="email"
                               placeholder="Email Address *"
-                              className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="pl-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </div>
@@ -219,17 +223,17 @@ export function RegisterForm() {
                       <FormItem>
                         <FormControl>
                           <div className="relative">
-                            <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                            <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5" />
                             <Input 
                               type={showPassword ? "text" : "password"}
                               placeholder="Password *"
-                              className="pl-10 pr-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="pl-10 pr-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                             <button
                               type="button"
                               onClick={() => setShowPassword(!showPassword)}
-                              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-neutral-500 hover:text-neutral-700 transition-colors"
                             >
                               {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                             </button>
@@ -247,17 +251,17 @@ export function RegisterForm() {
                       <FormItem>
                         <FormControl>
                           <div className="relative">
-                            <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                            <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5" />
                             <Input 
                               type={showConfirmPassword ? "text" : "password"}
                               placeholder="Confirm Password *"
-                              className="pl-10 pr-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="pl-10 pr-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                             <button
                               type="button"
                               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-neutral-500 hover:text-neutral-700 transition-colors"
                             >
                               {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                             </button>
@@ -273,16 +277,17 @@ export function RegisterForm() {
                     name="termsAccepted"
                     render={({ field }) => (
                       <FormItem>
-                        <div className="flex items-center space-x-2">
+                        <div className="flex items-center space-x-3">
                           <FormControl>
                             <Checkbox 
                               checked={field.value}
                               onCheckedChange={field.onChange}
+                              className="border-neutral-300 data-[state=checked]:bg-dromic-blue-500 data-[state=checked]:border-dromic-blue-500"
                             />
                           </FormControl>
-                          <label className="text-sm text-gray-600">
+                          <label className="text-sm text-neutral-600 cursor-pointer">
                             I agree to the{' '}
-                            <Link href="/terms" className="text-blue-600 hover:text-blue-500">
+                            <Link href="/terms" className="text-dromic-blue-500 hover:text-dromic-blue-700 font-medium transition-colors">
                               Terms and Conditions
                             </Link>
                           </label>
@@ -306,7 +311,7 @@ export function RegisterForm() {
                           <FormControl>
                             <Input 
                               placeholder="First Name *"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -323,7 +328,7 @@ export function RegisterForm() {
                           <FormControl>
                             <Input 
                               placeholder="Middle Name"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -342,7 +347,7 @@ export function RegisterForm() {
                           <FormControl>
                             <Input 
                               placeholder="Last Name *"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -359,7 +364,7 @@ export function RegisterForm() {
                           <FormControl>
                             <Input 
                               placeholder="Name Extension (Jr., Sr., etc.)"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -379,7 +384,7 @@ export function RegisterForm() {
                             <Input 
                               type="date"
                               placeholder="Date of Birth"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -395,10 +400,10 @@ export function RegisterForm() {
                         <FormItem>
                           <FormControl>
                             <div className="relative">
-                              <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                              <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5" />
                               <Input 
                                 placeholder="Phone Number"
-                                className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                                className="pl-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                                 {...field} 
                               />
                             </div>
@@ -417,7 +422,7 @@ export function RegisterForm() {
                         <FormControl>
                           <Textarea 
                             placeholder="Complete Address"
-                            className="border-gray-200 focus:border-blue-500 focus:ring-blue-500 min-h-[80px]"
+                            className="border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500 min-h-[80px]"
                             {...field} 
                           />
                         </FormControl>
@@ -439,10 +444,10 @@ export function RegisterForm() {
                         <FormItem>
                           <FormControl>
                             <div className="relative">
-                              <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                              <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5" />
                               <Input 
                                 placeholder="Region *"
-                                className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                                className="pl-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                                 {...field} 
                               />
                             </div>
@@ -460,7 +465,7 @@ export function RegisterForm() {
                           <FormControl>
                             <Input 
                               placeholder="Province *"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -479,7 +484,7 @@ export function RegisterForm() {
                           <FormControl>
                             <Input 
                               placeholder="City/Municipality *"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -496,7 +501,7 @@ export function RegisterForm() {
                           <FormControl>
                             <Input 
                               placeholder="Barangay"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -514,10 +519,10 @@ export function RegisterForm() {
                         <FormItem>
                           <FormControl>
                             <div className="relative">
-                              <Briefcase className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                              <Briefcase className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5" />
                               <Input 
                                 placeholder="Job Title"
-                                className="pl-10 h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                                className="pl-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                                 {...field} 
                               />
                             </div>
@@ -535,7 +540,7 @@ export function RegisterForm() {
                           <FormControl>
                             <Input 
                               placeholder="Department/Division"
-                              className="h-12 border-gray-200 focus:border-blue-500 focus:ring-blue-500"
+                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
                               {...field} 
                             />
                           </FormControl>
@@ -548,35 +553,44 @@ export function RegisterForm() {
               )}
               
               {/* Navigation Buttons */}
-              <div className="flex justify-between pt-4">
+              <div className="flex justify-between pt-6">
                 {currentStep > 1 && (
                   <Button 
                     type="button" 
                     variant="outline" 
                     onClick={prevStep}
-                    className="px-8"
+                    className="px-6 border-neutral-300 text-neutral-700 hover:bg-neutral-50 hover:border-neutral-400 transition-colors"
                   >
                     Back
                   </Button>
                 )}
                 
                 <div className="ml-auto">
-                  <Button 
-                    type="submit" 
-                    className="px-8 bg-blue-600 hover:bg-blue-700 text-white font-medium" 
-                    disabled={isLoading}
-                  >
-                    {isLoading ? 'Processing...' : 
-                     currentStep === 3 ? 'Create Account' : 'Next'}
-                  </Button>
+                  {currentStep < 3 ? (
+                    <Button 
+                      type="submit" 
+                      className="px-6 bg-dromic-blue-500 hover:bg-dromic-blue-600 text-white transition-colors"
+                      disabled={isLoading}
+                    >
+                      Next
+                    </Button>
+                  ) : (
+                    <Button 
+                      type="submit" 
+                      className="px-8 bg-dromic-red-500 hover:bg-dromic-red-600 text-white font-medium transition-colors disabled:bg-neutral-400 disabled:cursor-not-allowed" 
+                      disabled={isLoading}
+                    >
+                      {isLoading ? 'Creating Account...' : 'Create Account'}
+                    </Button>
+                  )}
                 </div>
               </div>
               
               {/* Sign In Link */}
               <div className="text-center pt-4">
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-neutral-600">
                   Already have an account?{' '}
-                  <Link href="/login" className="text-blue-600 hover:text-blue-500 font-medium">
+                  <Link href="/login" className="text-dromic-blue-500 hover:text-dromic-blue-700 font-medium transition-colors">
                     Sign in
                   </Link>
                 </p>

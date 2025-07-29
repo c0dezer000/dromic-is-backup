@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import bcrypt from 'bcryptjs'
+import { randomUUID } from 'crypto'
 import { db } from '@/lib/db'
 import { registerSchema } from '@/lib/validations/auth'
 
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
     // Create profile first
     const profile = await db.profile.create({
       data: {
+        id: randomUUID(),
         firstname: firstName,
         middlename: middleName || null,
         lastname: lastName,
@@ -90,6 +92,7 @@ export async function POST(request: NextRequest) {
     // Create account
     const account = await db.account.create({
       data: {
+        id: randomUUID(),
         email,
         username,
         password: hashedPassword,
