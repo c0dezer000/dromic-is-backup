@@ -1,0 +1,70 @@
+import { z } from 'zod'
+
+export const loginSchema = z.object({
+  email: z.string().min(1, 'Email or username is required'),
+  password: z.string().min(1, 'Password is required'),
+})
+
+export const registerSchema = z.object({
+  // Step 1: Account Information
+  username: z.string().min(3, 'Username must be at least 3 characters').max(50),
+  email: z.string().email('Invalid email address').max(50),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  confirmPassword: z.string(),
+  
+  // Step 2: Personal Information
+  firstName: z.string().min(1, 'First name is required').max(30),
+  middleName: z.string().max(30).optional(),
+  lastName: z.string().min(1, 'Last name is required').max(30),
+  nameExt: z.string().max(10).optional(),
+  dateOfBirth: z.string().optional(),
+  phoneNumber: z.string().max(30).optional(),
+  address: z.string().optional(),
+  
+  // Step 3: Location & Work Information
+  region: z.string().min(1, 'Region is required').max(50),
+  province: z.string().min(1, 'Province is required').max(50),
+  city: z.string().min(1, 'City/Municipality is required').max(50),
+  barangay: z.string().max(50).optional(),
+  jobTitle: z.string().max(100).optional(),
+  division: z.string().max(100).optional(),
+  
+  // Terms acceptance
+  termsAccepted: z.boolean().refine(val => val === true, {
+    message: 'You must accept the terms and conditions'
+  }),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"],
+})
+
+// Step schemas for multi-step form
+export const step1Schema = registerSchema.pick({
+  username: true,
+  email: true,
+  password: true,
+  confirmPassword: true,
+  termsAccepted: true,
+})
+
+export const step2Schema = registerSchema.pick({
+  firstName: true,
+  middleName: true,
+  lastName: true,
+  nameExt: true,
+  dateOfBirth: true,
+  phoneNumber: true,
+  address: true,
+})
+
+export const step3Schema = registerSchema.pick({
+  region: true,
+  province: true,
+  city: true,
+  barangay: true,
+  jobTitle: true,
+  division: true,
+})
+
+export type LoginInput = z.infer<typeof loginSchema>
+export type RegisterInput = z.infer<typeof registerSchema>
