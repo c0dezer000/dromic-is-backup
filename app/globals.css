@@ -2,56 +2,46 @@
 @import "tw-animate-css";
 
 @theme {
-  /* DROMIC Brand Colors - Available as dromic-red-* utilities */
-  --color-dromic-red-100: hsl(0 39% 85%);
-  --color-dromic-red-300: hsl(0 44% 60%);
-  --color-dromic-red-500: hsl(0 52% 46%);
-  --color-dromic-red-700: hsl(0 66% 27%);
-  
-  /* DROMIC Brand Colors - Available as dromic-blue-* utilities */
-  --color-dromic-blue-100: hsl(230 83% 82%);
-  --color-dromic-blue-300: hsl(230 83% 70%);
-  --color-dromic-blue-500: hsl(230 83% 59%);
-  --color-dromic-blue-600: hsl(210 100% 32%); /* Blue-60 #005ea2 */
-  --color-dromic-blue-700: hsl(230 83% 54%);
-  
-  
-  --color-uswds-blue-60: hsl(210 100% 32%); /* #005ea2 */
-  --color-uswds-red-50: hsl(4 69% 52%); /* #d83933 */
-  --color-uswds-green-50: hsl(125 100% 33%); /* #00a91c */
-  --color-uswds-gold-20v: hsl(45 100% 59%); /* #ffbe2e */
-  --color-uswds-gray-5: hsl(0 0% 94%); /* #f0f0f0 */
-  --color-uswds-gray-70: hsl(0 0% 27%); /* #454545 */
-  --color-gov-banner: hsl(217 91% 20%); /* #112e51 */
-  
-  /* Neutral Colors - Available as neutral-* utilities */
-  --color-neutral-0: hsl(0 0% 100%);
-  --color-neutral-100: hsl(0 0% 96%);
-  --color-neutral-300: hsl(0 0% 88%);
-  --color-neutral-500: hsl(0 0% 46%);
-  --color-neutral-900: hsl(0 0% 13%);
-  
-  /* Semantic Colors - Available as success, warning, error utilities */
-  --color-success: hsl(122 39% 33%);
-  --color-warning: hsl(38 100% 50%);
-  --color-error: hsl(356 68% 47%);
+  /* Primary Palette (Brand Red) */
+  --color-primary-100: hsl(0, 50%, 80%); /* #d9a1a1 */
+  --color-primary-300: hsl(0, 50%, 65%); /* #c76b6b */
+  --color-primary-500: hsl(0, 56%, 45%); /* #b43434 */
+  --color-primary-700: hsl(0, 65%, 33%); /* #8b1e1e */
+
+  /* Secondary Palette (Accent Blue) */
+  --color-secondary-100: hsl(230, 82%, 90%); /* #d9dffc */
+  --color-secondary-300: hsl(230, 82%, 80%); /* #a6b5f7 */
+  --color-secondary-500: hsl(230, 82%, 68%); /* #5d73ee */
+  --color-secondary-700: hsl(230, 82%, 55%); /* #3e58d6 */
+
+  /* Neutral Palette */
+  --color-neutral-0: hsl(0, 0%, 100%);   /* #FFFFFF */
+  --color-neutral-100: hsl(0, 0%, 96%);   /* #F5F5F5 */
+  --color-neutral-300: hsl(0, 0%, 88%);   /* #E0E0E0 */
+  --color-neutral-500: hsl(0, 0%, 46%);   /* #757575 */
+  --color-neutral-900: hsl(0, 0%, 13%);   /* #212121 */
+
+  /* Semantic Colors */
+  --color-success: hsl(125, 47%, 34%); /* #2e7d32 */
+  --color-warning: hsl(35, 100%, 50%); /* #ff8f00 */
+  --color-error: hsl(0, 65%, 44%);   /* #c62828 */
   
   /* Standard Tailwind Theme Colors */
   --color-background: var(--color-neutral-0);
   --color-foreground: var(--color-neutral-900);
-  --color-primary: var(--color-dromic-red-500);
+  --color-primary: var(--color-primary-500);
   --color-primary-foreground: var(--color-neutral-0);
-  --color-secondary: var(--color-dromic-blue-500);
+  --color-secondary: var(--color-secondary-500);
   --color-secondary-foreground: var(--color-neutral-0);
   --color-muted: var(--color-neutral-100);
   --color-muted-foreground: var(--color-neutral-500);
-  --color-accent: var(--color-dromic-blue-100);
-  --color-accent-foreground: var(--color-dromic-blue-700);
+  --color-accent: var(--color-secondary-100);
+  --color-accent-foreground: var(--color-secondary-700);
   --color-destructive: var(--color-error);
   --color-destructive-foreground: var(--color-neutral-0);
   --color-border: var(--color-neutral-300);
   --color-input: var(--color-neutral-300);
-  --color-ring: var(--color-dromic-blue-500);
+  --color-ring: var(--color-secondary-500);
   --color-card: var(--color-neutral-0);
   --color-card-foreground: var(--color-neutral-900);
   --color-popover: var(--color-neutral-0);

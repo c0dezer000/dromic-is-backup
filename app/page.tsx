@@ -5,19 +5,36 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Shield, Users, BarChart3, MapPin, Activity, AlertTriangle, Clock, Database, Globe, Zap, HeartHandshake, ExternalLink, Phone, Mail, Menu, ChevronRight, X } from 'lucide-react'
-import { useState } from 'react'
+import { Shield, Users, BarChart3, MapPin, Activity, AlertTriangle, Clock, Database, Globe, Zap, HeartHandshake, ExternalLink, Phone, Mail, Menu, ChevronRight, X, CheckCircle, Lock, ArrowUp } from 'lucide-react'
+import { useState, useEffect } from 'react'
 
 export default function Home() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [showBackToTop, setShowBackToTop] = useState(false)
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowBackToTop(window.scrollY > 300)
+    }
+
+    window.addEventListener('scroll', handleScroll)
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    })
+  }
 
   return (
-    <div className="min-h-screen bg-uswds-gray-5">
+    <div className="min-h-screen bg-neutral-100">
       {/* First Header - Government Banner */}
-      <div className="bg-uswds-blue-60 text-white py-2.5 px-4">
+      <div className="bg-[#1849a9] text-white py-2.5 px-4">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-start">
-            <span className="flex items-center gap-2 text-sm font-medium">
+            <span className="flex items-center gap-2 text-sm font-normal">
               <Shield className="w-4 h-4" />
               An official website of the Republic of the Philippines
             </span>
@@ -26,7 +43,7 @@ export default function Home() {
       </div>
 
       {/* Second Header - Language, Logo, Emergency & Auth */}
-      <header className="bg-white border-b border-neutral-200 sticky top-0 z-50">
+      <header className="bg-white text-neutral-900 border-b border-neutral-200 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between py-4">
             {/* Logo Section - Enhanced */}
@@ -40,8 +57,8 @@ export default function Home() {
                 priority
               />
               <div>
-                <h1 className="text-2xl font-bold text-neutral-900 tracking-tight">DROMIC-IS</h1>
-                <p className="text-sm text-neutral-600 font-medium">Department of Social Welfare and Development</p>
+                <h1 className="text-[32px] font-bold text-neutral-900 tracking-tight">DROMIC-IS</h1>
+                <p className="text-base text-neutral-600 font-normal">Department of Social Welfare and Development</p>
               </div>
             </div>
             
@@ -49,26 +66,21 @@ export default function Home() {
             
             {/* Right - Emergency & Auth */}
             <div className="flex items-center gap-4">
-              <Link href="tel:911" className="hidden sm:flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-md text-sm font-semibold hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition-all shadow-sm">
-                <Phone className="w-4 h-4" />
-                911
-              </Link>
-              
               <div className="hidden md:flex items-center gap-3">
                 <Link href="/login">
-                  <Button variant="outline" className="border-neutral-900 text-neutral-900 hover:bg-uswds-blue-60 hover:text-white px-4 py-2 text-sm font-semibold rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-neutral-990 focus:ring-offset-2 cursor-pointer">
+                  <Button variant="outline" className="border-[#1849a9] text-[#1849a9] hover:bg-[#1849a9] hover:text-white px-4 py-2 text-sm font-semibold rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-[#1849a9] focus:ring-offset-2 cursor-pointer">
                     Sign In to DROMIC-IS
                   </Button>
                 </Link>
               </div>
               
               <button 
-                className="md:hidden p-2 rounded-md hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                className="md:hidden p-2 rounded-md hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-[#1849a9]"
                 aria-expanded={isMobileMenuOpen}
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               >
                 <span className="sr-only">{isMobileMenuOpen ? 'Close main menu' : 'Open main menu'}</span>
-                {isMobileMenuOpen ? <X className="w-5 h-5 text-neutral-700" /> : <Menu className="w-5 h-5 text-neutral-700" />}
+                {isMobileMenuOpen ? <X className="w-5 h-5 text-neutral-900" /> : <Menu className="w-5 h-5 text-neutral-900" />}
               </button>
             </div>
             
@@ -106,12 +118,12 @@ export default function Home() {
                   </Link>
                   <div className="border-t border-neutral-200 pt-2 mt-2">
                     <Link 
-                      href="/login" 
-                      className="block text-uswds-blue-60 font-semibold text-base px-4 py-3 hover:bg-neutral-50 transition-colors rounded-md"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                    >
-                      Sign In to DROMIC-IS
-                    </Link>
+                    href="/login" 
+                    className="block text-secondary-500 font-semibold text-base px-4 py-3 hover:bg-neutral-100 transition-colors rounded-md"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Sign In to DROMIC-IS
+                  </Link>
                   </div>
                 </div>
               </div>
@@ -127,19 +139,19 @@ export default function Home() {
             <div className="flex items-center space-x-8">
               <Link href="#services" className="text-neutral-900 font-semibold text-base px-4 py-2 relative group transition-colors">
                 Services
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-uswds-blue-60 transition-all duration-300 group-hover:w-full"></span>
+                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-secondary-500 transition-all duration-300 group-hover:w-full"></span>
               </Link>
               <Link href="#about" className="text-neutral-900 font-semibold text-base px-4 py-2 relative group transition-colors">
                 About DROMIC
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-uswds-blue-60 transition-all duration-300 group-hover:w-full"></span>
+                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-secondary-500 transition-all duration-300 group-hover:w-full"></span>
               </Link>
               <Link href="#emergency" className="text-neutral-900 font-semibold text-base px-4 py-2 relative group transition-colors">
                 Emergency
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-uswds-blue-60 transition-all duration-300 group-hover:w-full"></span>
+                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-secondary-500 transition-all duration-300 group-hover:w-full"></span>
               </Link>
               <Link href="#contact" className="text-neutral-900 font-semibold text-base px-4 py-2 relative group transition-colors">
                 Contact
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-uswds-blue-60 transition-all duration-300 group-hover:w-full"></span>
+                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-secondary-500 transition-all duration-300 group-hover:w-full"></span>
               </Link>
             </div>
           </div>
@@ -147,288 +159,330 @@ export default function Home() {
       </nav>
 
       {/* Skip Navigation Link */}
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-20 focus:left-4 bg-uswds-blue-60 text-white px-4 py-2 rounded z-50">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-20 focus:left-4 bg-secondary-500 text-white px-4 py-2 rounded z-50">
         Skip to main content
       </a>
 
-      {/* Main Content */}
-      <main id="main-content" className="min-h-screen">
-        <div className="max-w-7xl mx-auto px-4 py-8 space-y-16">
-          
-          {/* Hero Section */}
-          <section className="text-center space-y-8 py-12">
-            <div className="space-y-6">
-              <h1 className="text-4xl md:text-5xl font-bold text-neutral-900 leading-tight">
-                Disaster Response Operations Monitoring and Information Center
-              </h1>
-              <p className="text-xl text-uswds-gray-70 max-w-4xl mx-auto leading-relaxed">
-                The official Virtual Operations Center of the Department of Social Welfare and Development (DSWD) Philippines. 
-                Empowering resilient Filipino communities through comprehensive disaster response coordination, real-time monitoring, and transparent information management.
+      <main id="main-content" className="flex-grow">
+        {/* Hero Section */}
+        <section className="relative bg-neutral-100 text-neutral-900 overflow-hidden">
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-32">
+            <div className="grid gap-12 lg:grid-cols-2 lg:gap-16 items-center">
+              <div className="space-y-8">
+                <div className="space-y-6">
+                  <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl text-neutral-900">
+                    Disaster Response Operations
+                    <span className="block text-neutral-700">Monitoring & Information Center</span>
+                  </h1>
+                  <p className="text-xl text-neutral-600 leading-relaxed max-w-2xl">
+                    The official Virtual Operations Center of the Department of Social Welfare and Development (DSWD)
+                    Philippines. Empowering resilient Filipino communities through comprehensive disaster response
+                    coordination, real-time monitoring, and transparent information management.
+                  </p>
+                </div>
+              </div>
+              <div className="relative">
+                <div className="bg-neutral-200 rounded-2xl p-8 shadow-lg">
+                  <div className="grid grid-cols-2 gap-6">
+                    <div className="text-center">
+                      <div className="text-3xl font-bold text-neutral-800 mb-2">24/7</div>
+                      <div className="text-sm text-neutral-600">Operations Center</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-3xl font-bold text-neutral-800 mb-2">17</div>
+                      <div className="text-sm text-neutral-600">Regions Covered</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-3xl font-bold text-neutral-800 mb-2">10+</div>
+                      <div className="text-sm text-neutral-600">Years Experience</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-3xl font-bold text-neutral-800 mb-2">1M+</div>
+                      <div className="text-sm text-neutral-600">Operations</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+
+        {/* Our Services Section */}
+        <section id="services" className="py-20 bg-gradient-to-b from-neutral-50 to-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-16">
+              <h2 className="text-4xl font-bold text-neutral-900 mb-6">Our Services</h2>
+              <div className="w-24 h-1 bg-secondary-500 mx-auto mb-8"></div>
+              <p className="text-xl text-neutral-600 max-w-3xl mx-auto leading-relaxed">
+                Comprehensive disaster response and monitoring services to support communities across the Philippines.
               </p>
             </div>
-            
-
-          </section>
-
-          {/* DSWD Mission & Vision */}
-          <section id="about" className="bg-white border border-neutral-300 rounded-lg p-8 shadow-sm" aria-labelledby="mission-vision">
-            <div className="text-center space-y-8">
-              <div className="flex items-center justify-center gap-3 mb-6">
-                <Shield className="w-8 h-8 text-uswds-blue-60" />
-                <h2 id="mission-vision" className="text-3xl font-bold text-uswds-blue-60">DSWD Mission & Vision</h2>
-              </div>
-              
-              <div className="grid md:grid-cols-2 gap-8">
-                <div className="space-y-4">
-                  <h3 className="text-xl font-semibold text-uswds-blue-60">Mission</h3>
-                  <blockquote className="text-base text-uswds-gray-70 leading-relaxed font-medium border-l-4 border-uswds-blue-60 pl-4">
-                    "To lead in the formulation, implementation and coordination of social welfare and development policies and programs for and with the poor, vulnerable and disadvantaged."
-                  </blockquote>
-                </div>
-                <div className="space-y-4">
-                  <h3 className="text-xl font-semibold text-uswds-blue-60">DRMB Vision 2024</h3>
-                  <blockquote className="text-base text-uswds-gray-70 leading-relaxed font-medium border-l-4 border-uswds-blue-60 pl-4">
-                    "Enhanced resiliency of Filipino families and communities on disasters and climate change, with secured and equitable access to basic services toward sustainable development."
-                  </blockquote>
-                </div>
-              </div>
-              
-              {/* Statistics */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-8" role="region" aria-label="DROMIC Statistics">
-                <div className="text-center">
-                  <Clock className="w-6 h-6 text-uswds-blue-60 mx-auto mb-2" aria-hidden="true" />
-                  <div className="text-2xl font-bold text-uswds-blue-60">20+</div>
-                  <p className="text-sm font-medium text-uswds-gray-70">Years DROMIC</p>
-                </div>
-                <div className="text-center">
-                  <MapPin className="w-6 h-6 text-uswds-blue-60 mx-auto mb-2" aria-hidden="true" />
-                  <div className="text-2xl font-bold text-uswds-blue-60">17</div>
-                  <p className="text-sm font-medium text-uswds-gray-70">Regions Covered</p>
-                </div>
-                <div className="text-center">
-                  <Users className="w-6 h-6 text-uswds-blue-60 mx-auto mb-2" aria-hidden="true" />
-                  <div className="text-2xl font-bold text-uswds-blue-60">Vice Chair</div>
-                  <p className="text-sm font-medium text-uswds-gray-70">NDRRMC Response</p>
-                </div>
-                <div className="text-center">
-                  <Globe className="w-6 h-6 text-uswds-blue-60 mx-auto mb-2" aria-hidden="true" />
-                  <div className="text-2xl font-bold text-uswds-blue-60">24/7</div>
-                  <p className="text-sm font-medium text-uswds-gray-70">Operations</p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Service Feature Cards */}
-          <section aria-labelledby="services">
-            <h2 id="services" className="text-3xl font-bold text-center text-neutral-900 mb-12">Key Services & Features</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              <Card className="group hover:shadow-lg transition-all duration-200 border-2 border-neutral-300 hover:border-uswds-blue-60 bg-white min-h-[280px]">
+              {/* Situation Reports Card */}
+              <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
-                  <div className="w-16 h-16 bg-uswds-blue-60 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <Database className="w-8 h-8 text-white" aria-hidden="true" />
+                  <div className="w-20 h-20 bg-gradient-to-br from-red-500 to-red-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                    <AlertTriangle className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-xl font-semibold text-neutral-900">Situation Reports</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Situation Reports</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <CardDescription className="text-uswds-gray-70 leading-relaxed">
+                <CardContent className="pt-0">
+                  <CardDescription className="text-neutral-600 leading-relaxed text-base">
                     Comprehensive disaster situation reports with real-time updates on affected populations, damages, and response operations nationwide.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              <Card className="group hover:shadow-lg transition-all duration-200 border-2 border-neutral-300 hover:border-uswds-blue-60 bg-white min-h-[280px]">
+              {/* QRT Registry Card */}
+              <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
-                  <div className="w-16 h-16 bg-uswds-blue-60 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <Users className="w-8 h-8 text-white" aria-hidden="true" />
+                  <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                    <Users className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-xl font-semibold text-neutral-900">QRT Registry</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">QRT Registry</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <CardDescription className="text-uswds-gray-70 leading-relaxed">
+                <CardContent className="pt-0">
+                  <CardDescription className="text-neutral-600 leading-relaxed text-base">
                     Quick Response Team registry system for efficient deployment and coordination of disaster response personnel across all regions.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              <Card className="group hover:shadow-lg transition-all duration-200 border-2 border-neutral-300 hover:border-uswds-blue-60 bg-white min-h-[280px]">
+              {/* Virtual OpCen Card */}
+              <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
-                  <div className="w-16 h-16 bg-uswds-blue-60 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <Globe className="w-8 h-8 text-white" aria-hidden="true" />
+                  <div className="w-20 h-20 bg-gradient-to-br from-green-500 to-green-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                    <Globe className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-xl font-semibold text-neutral-900">Virtual OpCen</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Virtual OpCen</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <CardDescription className="text-uswds-gray-70 leading-relaxed">
+                <CardContent className="pt-0">
+                  <CardDescription className="text-neutral-600 leading-relaxed text-base">
                     24/7 Virtual Operations Center providing transparent access to disaster information, e-Reklamo complaint system, and public services.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              <Card className="group hover:shadow-lg transition-all duration-200 border-2 border-neutral-300 hover:border-uswds-blue-60 bg-white min-h-[280px]">
+              {/* CCCM Cluster Card */}
+              <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
-                  <div className="w-16 h-16 bg-uswds-blue-60 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <HeartHandshake className="w-8 h-8 text-white" aria-hidden="true" />
+                  <div className="w-20 h-20 bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                    <HeartHandshake className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-xl font-semibold text-neutral-900">CCCM Cluster</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">CCCM Cluster</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <CardDescription className="text-uswds-gray-70 leading-relaxed">
+                <CardContent className="pt-0">
+                  <CardDescription className="text-neutral-600 leading-relaxed text-base">
                     Camp Coordination and Camp Management cluster leadership ensuring dignified living conditions for internally displaced persons.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              <Card className="group hover:shadow-lg transition-all duration-200 border-2 border-neutral-300 hover:border-uswds-blue-60 bg-white min-h-[280px]">
+              {/* Quick Response Fund Card */}
+              <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
-                  <div className="w-16 h-16 bg-uswds-blue-60 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <Zap className="w-8 h-8 text-white" aria-hidden="true" />
+                  <div className="w-20 h-20 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                    <Zap className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-xl font-semibold text-neutral-900">Quick Response Fund</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Quick Response Fund</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <CardDescription className="text-uswds-gray-70 leading-relaxed">
+                <CardContent className="pt-0">
+                  <CardDescription className="text-neutral-600 leading-relaxed text-base">
                     Rapid deployment of financial resources for immediate disaster response and relief operations through the National Disaster Response Plan 2024.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              <Card className="group hover:shadow-lg transition-all duration-200 border-2 border-neutral-300 hover:border-uswds-blue-60 bg-white min-h-[280px]">
+              {/* Multi-Agency Coordination Card */}
+              <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
-                  <div className="w-16 h-16 bg-uswds-blue-60 rounded-lg flex items-center justify-center mx-auto mb-4">
-                    <BarChart3 className="w-8 h-8 text-white" aria-hidden="true" />
+                  <div className="w-20 h-20 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                    <BarChart3 className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-xl font-semibold text-neutral-900">Multi-Agency Coordination</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Multi-Agency Coordination</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <CardDescription className="text-uswds-gray-70 leading-relaxed">
+                <CardContent className="pt-0">
+                  <CardDescription className="text-neutral-600 leading-relaxed text-base">
                     Seamless coordination with NDRRMC member agencies, LGUs, and international partners for comprehensive disaster response and recovery.
                   </CardDescription>
                 </CardContent>
               </Card>
             </div>
-          </section>
-
-          {/* Trust & Security Section */}
-          <section className="bg-white border border-neutral-300 rounded-lg p-8 shadow-sm" aria-labelledby="trust-security">
-            <h2 id="trust-security" className="text-2xl font-bold text-center text-neutral-900 mb-8">Trust & Security</h2>
-            <div className="grid md:grid-cols-3 gap-8 text-center">
-              <div className="space-y-4">
-                <Shield className="w-12 h-12 text-uswds-green-50 mx-auto" aria-hidden="true" />
-                <h3 className="text-lg font-semibold text-neutral-900">Secure Platform</h3>
-                <p className="text-sm text-uswds-gray-70">Government-grade security with encrypted data transmission and secure authentication protocols.</p>
-              </div>
-              <div className="space-y-4">
-                <Globe className="w-12 h-12 text-uswds-green-50 mx-auto" aria-hidden="true" />
-                <h3 className="text-lg font-semibold text-neutral-900">Official Domain</h3>
-                <p className="text-sm text-uswds-gray-70">Verified government domain (dromic.dswd.gov.ph) ensuring authentic access to official services.</p>
-              </div>
-              <div className="space-y-4">
-                <Activity className="w-12 h-12 text-uswds-green-50 mx-auto" aria-hidden="true" />
-                <h3 className="text-lg font-semibold text-neutral-900">24/7 Monitoring</h3>
-                <p className="text-sm text-uswds-gray-70">Continuous system monitoring and real-time updates for reliable disaster response operations.</p>
-              </div>
-            </div>
-          </section>
-
-          {/* Emergency Contact & Resources */}
-          <section id="emergency" className="grid md:grid-cols-2 gap-8" aria-labelledby="emergency-resources">
-            <div className="bg-uswds-red-50 text-white rounded-lg p-8 text-center">
-              <AlertTriangle className="w-12 h-12 mx-auto mb-4" aria-hidden="true" />
-              <h3 id="emergency-resources" className="text-2xl font-bold mb-4">Emergency Hotline</h3>
-              <div className="space-y-2">
-                <p className="text-4xl font-bold">911</p>
-                <p className="text-lg">National Emergency Hotline</p>
-                <p className="text-sm opacity-90">Available 24/7 for immediate assistance</p>
-              </div>
-            </div>
-            
-            <div className="bg-white border border-neutral-300 rounded-lg p-8">
-              <div className="flex items-center gap-3 mb-6">
-                <Globe className="w-8 h-8 text-uswds-blue-60" aria-hidden="true" />
-                <h3 className="text-xl font-semibold text-neutral-900">Official Resources</h3>
-              </div>
-              <div className="space-y-4 text-sm">
-                <div className="flex justify-between items-center">
-                  <span className="text-uswds-gray-70">DROMIC Portal:</span>
-                  <span className="text-uswds-blue-60 font-medium">dromic.dswd.gov.ph</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-uswds-gray-70">e-Reklamo System:</span>
-                  <span className="text-uswds-green-50 font-medium">Available 24/7</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-uswds-gray-70">Virtual OpCen:</span>
-                  <span className="text-uswds-green-50 font-medium">Real-time Access</span>
-                </div>
-              </div>
-            </div>
-          </section>
         </div>
-      </main>
+      </section>
 
-      {/* Enhanced Footer */}
-      <footer className="bg-neutral-900 text-white py-12 mt-16">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div>
-              <h4 className="font-semibold text-lg mb-4">About DROMIC-IS</h4>
-              <p className="text-sm text-neutral-300 leading-relaxed mb-4">
-                The Disaster Response Operations Monitoring and Information Center serves as the central hub for coordinating disaster response activities nationwide.
+
+
+      {/* Emergency Contact & Resources Section */}
+      <section id="emergency" className="py-20 bg-gradient-to-br from-red-50 via-orange-50 to-yellow-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-16">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-red-600 to-orange-600 rounded-2xl mb-6">
+              <Phone className="w-8 h-8 text-white" />
+            </div>
+            <h2 className="text-4xl font-bold text-neutral-900 mb-6">Emergency Contact & Resources</h2>
+            <p className="text-xl text-neutral-600 max-w-4xl mx-auto leading-relaxed">
+              Quick access to emergency contacts and essential resources for disaster response and recovery operations. Available 24/7 for immediate assistance.
+            </p>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+            {/* Emergency Hotline */}
+            <div className="group bg-gradient-to-br from-red-500 to-red-600 p-8 rounded-2xl text-white shadow-2xl hover:shadow-3xl transition-all duration-300 hover:-translate-y-2 hover:scale-105">
+              <div className="flex items-center justify-center w-16 h-16 bg-white/20 rounded-2xl mb-6 group-hover:scale-110 transition-transform duration-300">
+                <Phone className="w-8 h-8 text-white" />
+              </div>
+              <h3 className="text-2xl font-bold mb-4">Emergency Hotline</h3>
+              <div className="text-5xl font-black mb-4 tracking-wider">911</div>
+              <p className="text-red-100 text-lg leading-relaxed">
+                24/7 National Emergency Response - Immediate assistance for all emergencies
               </p>
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4" aria-hidden="true" />
-                <span className="text-xs">Official DSWD System</span>
+              <div className="mt-6 pt-6 border-t border-white/20">
+                <p className="text-sm text-red-100">Free from all networks</p>
               </div>
             </div>
             
-            <div>
-              <h4 className="font-semibold text-lg mb-4">Key Functions</h4>
-              <ul className="text-sm text-neutral-300 space-y-2">
-                <li>• Real-time disaster monitoring</li>
-                <li>• Evacuation center management</li>
-                <li>• Resource coordination</li>
-                <li>• Situational reporting</li>
-                <li>• Multi-agency collaboration</li>
-              </ul>
-            </div>
-            
-            <div id="contact">
-              <h4 className="font-semibold text-lg mb-4">Contact Information</h4>
-              <div className="text-sm text-neutral-300 space-y-2">
-                <p>DSWD Central Office</p>
-                <p>Batasan Pambansa Complex</p>
-                <p>Constitution Hills, Quezon City</p>
-                <div className="flex items-center gap-2 mt-3">
-                  <Mail className="w-4 h-4" aria-hidden="true" />
-                  <span className="text-uswds-blue-300">dromic@dswd.gov.ph</span>
-                </div>
+            {/* DSWD Hotline */}
+            <div className="group bg-gradient-to-br from-blue-500 to-blue-600 p-8 rounded-2xl text-white shadow-2xl hover:shadow-3xl transition-all duration-300 hover:-translate-y-2 hover:scale-105">
+              <div className="flex items-center justify-center w-16 h-16 bg-white/20 rounded-2xl mb-6 group-hover:scale-110 transition-transform duration-300">
+                <HeartHandshake className="w-8 h-8 text-white" />
+              </div>
+              <h3 className="text-2xl font-bold mb-4">DSWD Hotline</h3>
+              <div className="text-3xl font-bold mb-4">(02) 8931-8101</div>
+              <p className="text-blue-100 text-lg leading-relaxed">
+                Department of Social Welfare and Development - Social services and assistance
+              </p>
+              <div className="mt-6 pt-6 border-t border-white/20">
+                <p className="text-sm text-blue-100">Monday to Friday, 8AM-5PM</p>
               </div>
             </div>
             
-            <div>
-              <h4 className="font-semibold text-lg mb-4">Quick Links</h4>
-              <ul className="text-sm text-neutral-300 space-y-2">
-                <li><Link href="#accessibility" className="hover:text-white focus:outline-none focus:ring-2 focus:ring-white rounded">Accessibility Statement</Link></li>
-                <li><Link href="#privacy" className="hover:text-white focus:outline-none focus:ring-2 focus:ring-white rounded">Privacy Policy</Link></li>
-                <li><Link href="#feedback" className="hover:text-white focus:outline-none focus:ring-2 focus:ring-white rounded">Feedback</Link></li>
-                <li><Link href="https://www.dswd.gov.ph" className="hover:text-white focus:outline-none focus:ring-2 focus:ring-white rounded flex items-center gap-1">
-                  DSWD Official Website <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                </Link></li>
-              </ul>
+            {/* NDRRMC Portal */}
+            <div className="group bg-gradient-to-br from-green-500 to-green-600 p-8 rounded-2xl text-white shadow-2xl hover:shadow-3xl transition-all duration-300 hover:-translate-y-2 hover:scale-105">
+              <div className="flex items-center justify-center w-16 h-16 bg-white/20 rounded-2xl mb-6 group-hover:scale-110 transition-transform duration-300">
+                <Globe className="w-8 h-8 text-white" />
+              </div>
+              <h3 className="text-2xl font-bold mb-4">NDRRMC Portal</h3>
+              <div className="text-2xl font-bold mb-4">ndrrmc.gov.ph</div>
+              <p className="text-green-100 text-lg leading-relaxed">
+                National Disaster Risk Reduction and Management Council - Official updates and resources
+              </p>
+              <div className="mt-6 pt-6 border-t border-white/20">
+                <p className="text-sm text-green-100">Real-time disaster information</p>
+              </div>
             </div>
           </div>
           
-          <div className="border-t border-neutral-700 mt-8 pt-8 text-center">
-            <p className="text-sm text-neutral-300 mb-2">
-              © 2024 Department of Social Welfare and Development | Republic of the Philippines
-            </p>
-            <p className="text-xs text-neutral-400">
-              Official Government System • Committed to transparency, accountability, and public service
-            </p>
+          {/* Additional Resources */}
+          <div className="bg-white rounded-2xl p-8 shadow-lg">
+            <h3 className="text-2xl font-bold text-neutral-900 mb-6 text-center">Additional Emergency Resources</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="text-center p-4">
+                <div className="text-2xl font-bold text-blue-600 mb-2">117</div>
+                <div className="text-neutral-600">Philippine Red Cross</div>
+              </div>
+              <div className="text-center p-4">
+                <div className="text-2xl font-bold text-green-600 mb-2">143</div>
+                <div className="text-neutral-600">Philippine National Police</div>
+              </div>
+              <div className="text-center p-4">
+                <div className="text-2xl font-bold text-red-600 mb-2">116</div>
+                <div className="text-neutral-600">Bureau of Fire Protection</div>
+              </div>
+              <div className="text-center p-4">
+                <div className="text-2xl font-bold text-purple-600 mb-2">122</div>
+                <div className="text-neutral-600">Metropolitan Manila Development Authority</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      </main>
+
+      {/* Footer/Contact Us Section */}
+      <footer id="contact" className="bg-neutral-800 text-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Main Footer Content */}
+          <div className="py-16">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+              {/* Brand Section */}
+              <div>
+                <div className="flex items-center mb-6">
+                  <div className="w-12 h-12 bg-[#1849a9] rounded-xl flex items-center justify-center mr-4">
+                    <Shield className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-bold">DROMIC-IS</h3>
+                    <p className="text-neutral-300 text-sm">Information System</p>
+                  </div>
+                </div>
+                <p className="text-neutral-300 text-base leading-relaxed mb-6">
+                  Disaster Response Operations Monitoring and Information Center - Empowering communities through technology-driven disaster response and recovery solutions.
+                </p>
+              </div>
+              
+              {/* Contact Information */}
+              <div>
+                <h4 className="text-xl font-bold mb-6 text-white">Contact Information</h4>
+                <div className="space-y-4">
+                  <div className="group flex items-start text-neutral-300 hover:text-white transition-colors duration-300">
+                    <MapPin className="w-5 h-5 mr-3 mt-1 flex-shrink-0 group-hover:scale-110 transition-transform" />
+                    <div>
+                      <p className="font-medium">DSWD Central Office</p>
+                      <p className="text-sm">Batasan Pambansa Complex, Constitution Hills, Quezon City 1126</p>
+                    </div>
+                  </div>
+                  <div className="group flex items-center text-neutral-300 hover:text-white transition-colors duration-300">
+                    <Phone className="w-5 h-5 mr-3 flex-shrink-0 group-hover:scale-110 transition-transform" />
+                    <div>
+                      <p className="font-medium">(02) 8931-8101</p>
+                      <p className="text-sm">Main Hotline</p>
+                    </div>
+                  </div>
+                  <div className="group flex items-center text-neutral-300 hover:text-white transition-colors duration-300">
+                    <Mail className="w-5 h-5 mr-3 flex-shrink-0 group-hover:scale-110 transition-transform" />
+                    <div>
+                      <p className="font-medium">dromic@dswd.gov.ph</p>
+                      <p className="text-sm">General Inquiries</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          {/* Footer Bottom */}
+          <div className="border-t border-neutral-600 py-8">
+            <div className="flex flex-col md:flex-row justify-between items-center">
+              <div className="text-center md:text-left mb-4 md:mb-0">
+                <p className="text-neutral-400 text-sm">
+                  © 2024 Department of Social Welfare and Development. All rights reserved.
+                </p>
+                <p className="text-neutral-500 text-xs mt-1">
+                  Republic of the Philippines | Official Government Website
+                </p>
+              </div>
+              <div className="flex items-center space-x-6">
+                <a href="#" className="text-neutral-400 hover:text-white transition-colors text-sm">Privacy Policy</a>
+                <a href="#" className="text-neutral-400 hover:text-white transition-colors text-sm">Terms of Service</a>
+                <a href="#" className="text-neutral-400 hover:text-white transition-colors text-sm">Accessibility</a>
+              </div>
+            </div>
           </div>
         </div>
       </footer>
+
+      {/* Back to Top Button */}
+      {showBackToTop && (
+        <button
+          onClick={scrollToTop}
+          className="fixed right-6 bottom-6 bg-[#1849a9] text-white p-3 rounded-full shadow-lg hover:bg-blue-700 transition-all duration-300 hover:scale-110 z-50"
+          aria-label="Back to top"
+        >
+          <ArrowUp className="w-6 h-6" />
+        </button>
+      )}
     </div>
   )
 }
