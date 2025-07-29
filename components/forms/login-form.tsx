@@ -61,7 +61,7 @@ export function LoginForm() {
       </div>
 
       {/* Login Form */}
-      <Card className="border border-neutral-300 shadow-sm">
+      <Card className="border border-neutral-300 shadow-sm bg-white">
         <CardContent className="p-8">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -82,7 +82,7 @@ export function LoginForm() {
                         <Input 
                           type="text" 
                           placeholder="Email Address or Username"
-                          className="pl-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
+                          className="pl-10 h-12 border-neutral-300 focus:border-secondary focus:ring-2 focus:ring-secondary/20 text-neutral-900 placeholder:text-neutral-500"
                           {...field} 
                         />
                       </div>
@@ -103,7 +103,7 @@ export function LoginForm() {
                         <Input 
                           type={showPassword ? "text" : "password"}
                           placeholder="Password"
-                          className="pl-10 pr-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
+                          className="pl-10 pr-10 h-12 border-neutral-300 focus:border-secondary focus:ring-2 focus:ring-secondary/20 text-neutral-900 placeholder:text-neutral-500"
                           {...field} 
                         />
                         <button
@@ -127,20 +127,20 @@ export function LoginForm() {
                     id="remember" 
                     checked={rememberMe}
                     onCheckedChange={(checked) => setRememberMe(checked === true)}
-                    className="border-neutral-300 data-[state=checked]:bg-dromic-blue-500 data-[state=checked]:border-dromic-blue-500"
+                    className="border-neutral-300 data-[state=checked]:bg-secondary data-[state=checked]:border-secondary"
                   />
                   <label htmlFor="remember" className="text-sm text-neutral-600 cursor-pointer leading-5">
                     Remember me
                   </label>
                 </div>
-                <Link href="/forgot-password" className="text-sm text-dromic-blue-500 hover:text-dromic-blue-700 font-medium transition-colors leading-5">
+                <Link href="/forgot-password" className="text-sm text-secondary hover:text-secondary-700 font-medium transition-colors leading-5">
                   Forgot your password?
                 </Link>
               </div>
               
               <Button 
                 type="submit" 
-                className="w-full h-12 bg-dromic-red-500 hover:bg-dromic-red-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-base leading-6" 
+                className="w-full h-12 bg-secondary hover:bg-secondary-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-base leading-6" 
                 disabled={isLoading}
               >
                 {isLoading ? 'Signing in...' : 'Sign in'}
@@ -150,7 +150,7 @@ export function LoginForm() {
               <div className="text-center pt-4 border-t border-neutral-300">
                 <p className="text-sm text-neutral-600 leading-5">
                   Don't have an account?{' '}
-                  <Link href="/register" className="text-dromic-blue-500 hover:text-dromic-blue-700 font-medium transition-colors">
+                  <Link href="/register" className="text-secondary hover:text-secondary-700 font-medium transition-colors">
                     Create an account
                   </Link>
                 </p>
