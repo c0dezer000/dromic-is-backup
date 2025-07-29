@@ -175,9 +175,10 @@ export default function Home() {
                     <span className="block text-neutral-700">Monitoring & Information Center</span>
                   </h1>
                   <p className="text-xl text-neutral-600 leading-relaxed max-w-2xl">
-                    The official Virtual Operations Center of the Department of Social Welfare and Development (DSWD)
-                    Philippines. Empowering resilient Filipino communities through comprehensive disaster response
-                    coordination, real-time monitoring, and transparent information management.
+                    DROMIC serves as the official Virtual Operations Center of the Department of Social Welfare and Development (DSWD) Philippines, operating under the Disaster Response Assistance and Management Bureau (DReAMB). As Vice Chair for Response and Early Recovery Pillar of the National Disaster Risk Reduction and Management Council (NDRRMC), DSWD ensures coordinated, protocol-driven disaster response that is clearly communicated to the public.
+                  </p>
+                  <p className="text-lg text-neutral-500 leading-relaxed max-w-2xl">
+                    Through comprehensive disaster response coordination, real-time monitoring, and transparent information management, DROMIC empowers resilient Filipino communities and promotes accountability in government disaster response efforts.
                   </p>
                 </div>
               </div>
@@ -215,96 +216,96 @@ export default function Home() {
               <h2 className="text-4xl font-bold text-neutral-900 mb-6">Our Services</h2>
               <div className="w-24 h-1 bg-secondary-500 mx-auto mb-8"></div>
               <p className="text-xl text-neutral-600 max-w-3xl mx-auto leading-relaxed">
-                Comprehensive disaster response and monitoring services to support communities across the Philippines.
+                DROMIC-IS provides integrated disaster response management through streamlined incident tracking, evacuation center monitoring, assistance distribution, and multi-level validation workflows to support effective humanitarian aid across the Philippines.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {/* Situation Reports Card */}
+              {/* Incident Management Card */}
               <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
                   <div className="w-20 h-20 bg-gradient-to-br from-red-500 to-red-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
                     <AlertTriangle className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Situation Reports</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Incident Management</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <CardDescription className="text-neutral-600 leading-relaxed text-base">
-                    Comprehensive disaster situation reports with real-time updates on affected populations, damages, and response operations nationwide.
+                    Comprehensive incident tracking and management system for major disaster events including typhoons, earthquakes, and armed conflicts with hierarchical data organization from national to barangay level.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              {/* QRT Registry Card */}
+              {/* Evacuation Center Monitoring Card */}
               <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
                   <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
                     <Users className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">QRT Registry</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Evacuation Center Monitoring</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <CardDescription className="text-neutral-600 leading-relaxed text-base">
-                    Quick Response Team registry system for efficient deployment and coordination of disaster response personnel across all regions.
+                    Real-time tracking of evacuation centers including capacity, demographics of evacuees, facility status, and specific needs assessment for effective camp coordination and management.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              {/* Virtual OpCen Card */}
+              {/* Assistance Distribution Tracking Card */}
               <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
                   <div className="w-20 h-20 bg-gradient-to-br from-green-500 to-green-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
-                    <Globe className="w-10 h-10 text-white" aria-hidden="true" />
+                    <HeartHandshake className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Virtual OpCen</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Assistance Distribution Tracking</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <CardDescription className="text-neutral-600 leading-relaxed text-base">
-                    24/7 Virtual Operations Center providing transparent access to disaster information, e-Reklamo complaint system, and public services.
+                    Comprehensive logging and tracking of relief goods distribution including food and non-food items, quantities, values, and linkage to specific disaster-affected areas for transparent aid management.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              {/* CCCM Cluster Card */}
+              {/* Data Validation & Communication Card */}
               <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
                   <div className="w-20 h-20 bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
-                    <HeartHandshake className="w-10 h-10 text-white" aria-hidden="true" />
+                    <CheckCircle className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">CCCM Cluster</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Data Validation & Communication</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <CardDescription className="text-neutral-600 leading-relaxed text-base">
-                    Camp Coordination and Camp Management cluster leadership ensuring dignified living conditions for internally displaced persons.
+                    Multi-level validation workflows with communication threads between LGU, Field Officers, and Central Office users ensuring data accuracy and creating auditable trails for all disaster response information.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              {/* Quick Response Fund Card */}
+              {/* Reporting & Analytics Card */}
               <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
                   <div className="w-20 h-20 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
-                    <Zap className="w-10 h-10 text-white" aria-hidden="true" />
+                    <BarChart3 className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Quick Response Fund</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Reporting & Analytics</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <CardDescription className="text-neutral-600 leading-relaxed text-base">
-                    Rapid deployment of financial resources for immediate disaster response and relief operations through the National Disaster Response Plan 2024.
+                    Flexible report generation capabilities for LGU, provincial, regional, and national levels with both narrative and spreadsheet formats supporting strategic decision-making and public transparency.
                   </CardDescription>
                 </CardContent>
               </Card>
 
-              {/* Multi-Agency Coordination Card */}
+              {/* Role-Based Access Control Card */}
               <Card className="group hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border-0 bg-white">
                 <CardHeader className="text-center pb-4">
                   <div className="w-20 h-20 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
-                    <BarChart3 className="w-10 h-10 text-white" aria-hidden="true" />
+                    <Lock className="w-10 h-10 text-white" aria-hidden="true" />
                   </div>
-                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Multi-Agency Coordination</CardTitle>
+                  <CardTitle className="text-2xl font-bold text-neutral-900 mb-2">Role-Based Access Control</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <CardDescription className="text-neutral-600 leading-relaxed text-base">
-                    Seamless coordination with NDRRMC member agencies, LGUs, and international partners for comprehensive disaster response and recovery.
+                    Secure user management system with jurisdiction-based access controls for LGU, Field Officer, and Central Office users ensuring appropriate data entry, validation, and viewing permissions.
                   </CardDescription>
                 </CardContent>
               </Card>
