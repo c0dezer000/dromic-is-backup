@@ -7,9 +7,17 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Shield, Users, BarChart3, MapPin, Activity, AlertTriangle, Clock, Database, Globe, Zap, HeartHandshake, ExternalLink, Phone, Mail, Menu, ChevronRight, X, CheckCircle, Lock, ArrowUp } from 'lucide-react'
 import { useState, useEffect } from 'react'
+import { HeroSlideshow } from '@/components/landing/hero-slideshow'
+import { StatsDashboard } from '@/components/landing/stats-dashboard'
+import { RegionalNewsSection } from '@/components/landing/regional-news-section'
+import { QuickAccessDashboard } from '@/components/landing/quick-access-dashboard'
+import { MobileNavigation } from '@/components/navigation/mobile-navigation'
+import { MegaMenu } from '@/components/navigation/mega-menu'
+import { SearchNavigation } from '@/components/navigation/search-navigation'
+import { BreadcrumbNavigation } from '@/components/navigation/breadcrumb-navigation'
+import { slideshowData } from '@/lib/data/slideshow-data'
 
 export default function Home() {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [showBackToTop, setShowBackToTop] = useState(false)
 
   useEffect(() => {
@@ -42,11 +50,12 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Second Header - Language, Logo, Emergency & Auth */}
+      {/* Enhanced Header with Navigation */}
       <header className="bg-white text-neutral-900 border-b border-neutral-200 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4">
-          <div className="flex items-center justify-between py-4">
-            {/* Logo Section - Enhanced */}
+          {/* First Row - Logo, Department Name, and Utilities */}
+          <div className="flex items-center justify-between py-4 border-b border-neutral-100">
+            {/* Logo and Department Section */}
             <div className="flex items-center gap-5">
               <Image
                 src="/DROMICIS02.png"
@@ -62,152 +71,86 @@ export default function Home() {
               </div>
             </div>
             
-
-            
-            {/* Right - Emergency & Auth */}
+            {/* Right Side - Utilities (Sign In & Search) + Mobile Menu */}
             <div className="flex items-center gap-4">
-              <div className="hidden md:flex items-center gap-3">
+              {/* Desktop Sign In and Search */}
+              <div className="hidden lg:flex flex-col items-end gap-2">
+                {/* Sign In Button */}
                 <Link href="/login">
                   <Button variant="outline" className="border-[#1849a9] text-[#1849a9] hover:bg-[#1849a9] hover:text-white px-4 py-2 text-sm font-semibold rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-[#1849a9] focus:ring-offset-2 cursor-pointer">
                     Sign In to DROMIC-IS
                   </Button>
                 </Link>
+                
+                {/* Search */}
+                <SearchNavigation />
               </div>
               
-              <button 
-                className="md:hidden p-2 rounded-md hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-[#1849a9]"
-                aria-expanded={isMobileMenuOpen}
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              >
-                <span className="sr-only">{isMobileMenuOpen ? 'Close main menu' : 'Open main menu'}</span>
-                {isMobileMenuOpen ? <X className="w-5 h-5 text-neutral-900" /> : <Menu className="w-5 h-5 text-neutral-900" />}
-              </button>
+              {/* Mobile Navigation */}
+              <MobileNavigation />
             </div>
-            
-            {/* Mobile Menu Dropdown */}
-            {isMobileMenuOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-neutral-200 shadow-lg z-50">
-                <div className="max-w-7xl mx-auto px-4 py-4 space-y-2">
-                  <Link 
-                    href="#services" 
-                    className="block text-neutral-900 font-semibold text-base px-4 py-3 hover:bg-neutral-50 transition-colors rounded-md"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    Services
-                  </Link>
-                  <Link 
-                    href="#about" 
-                    className="block text-neutral-900 font-semibold text-base px-4 py-3 hover:bg-neutral-50 transition-colors rounded-md"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    About DROMIC
-                  </Link>
-                  <Link 
-                    href="#emergency" 
-                    className="block text-neutral-900 font-semibold text-base px-4 py-3 hover:bg-neutral-50 transition-colors rounded-md"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    Emergency
-                  </Link>
-                  <Link 
-                    href="#contact" 
-                    className="block text-neutral-900 font-semibold text-base px-4 py-3 hover:bg-neutral-50 transition-colors rounded-md"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    Contact
-                  </Link>
-                  <div className="border-t border-neutral-200 pt-2 mt-2">
-                    <Link 
-                    href="/login" 
-                    className="block text-secondary-500 font-semibold text-base px-4 py-3 hover:bg-neutral-100 transition-colors rounded-md"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    Sign In to DROMIC-IS
-                  </Link>
-                  </div>
-                </div>
-              </div>
-            )}
+          </div>
+          
+          {/* Second Row - Main Navigation Only */}
+          <div className="hidden lg:flex items-center justify-center py-3">
+            {/* Centered Desktop Navigation */}
+            <MegaMenu />
           </div>
         </div>
       </header>
 
-      {/* Desktop Navigation */}
-      <nav className="hidden md:block bg-white border-b border-neutral-200">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex items-center justify-center py-1">
-            <div className="flex items-center space-x-8">
-              <Link href="#services" className="text-neutral-900 font-semibold text-base px-4 py-2 relative group transition-colors">
-                Services
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-secondary-500 transition-all duration-300 group-hover:w-full"></span>
-              </Link>
-              <Link href="#about" className="text-neutral-900 font-semibold text-base px-4 py-2 relative group transition-colors">
-                About DROMIC
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-secondary-500 transition-all duration-300 group-hover:w-full"></span>
-              </Link>
-              <Link href="#emergency" className="text-neutral-900 font-semibold text-base px-4 py-2 relative group transition-colors">
-                Emergency
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-secondary-500 transition-all duration-300 group-hover:w-full"></span>
-              </Link>
-              <Link href="#contact" className="text-neutral-900 font-semibold text-base px-4 py-2 relative group transition-colors">
-                Contact
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-secondary-500 transition-all duration-300 group-hover:w-full"></span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
-
       {/* Skip Navigation Link */}
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-20 focus:left-4 bg-secondary-500 text-white px-4 py-2 rounded z-50">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-primary-500 text-white px-4 py-2 rounded-md z-50">
         Skip to main content
       </a>
 
+      {/* Breadcrumb Navigation */}
+      <BreadcrumbNavigation />
+
       <main id="main-content" className="flex-grow">
-        {/* Hero Section */}
+        {/* Hero Section - Enhanced with Slideshow */}
         <section className="relative bg-neutral-100 text-neutral-900 overflow-hidden">
-          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-32">
-            <div className="grid gap-12 lg:grid-cols-2 lg:gap-16 items-center">
-              <div className="space-y-8">
-                <div className="space-y-6">
-                  <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl text-neutral-900">
-                    Disaster Response Operations
-                    <span className="block text-neutral-700">Monitoring & Information Center</span>
-                  </h1>
-                  <p className="text-xl text-neutral-600 leading-relaxed max-w-2xl">
-                    DROMIC serves as the official Virtual Operations Center of the Department of Social Welfare and Development (DSWD) Philippines, operating under the Disaster Response Assistance and Management Bureau (DReAMB). As Vice Chair for Response and Early Recovery Pillar of the National Disaster Risk Reduction and Management Council (NDRRMC), DSWD ensures coordinated, protocol-driven disaster response that is clearly communicated to the public.
-                  </p>
-                  <p className="text-lg text-neutral-500 leading-relaxed max-w-2xl">
-                    Through comprehensive disaster response coordination, real-time monitoring, and transparent information management, DROMIC empowers resilient Filipino communities and promotes accountability in government disaster response efforts.
-                  </p>
-                </div>
-              </div>
-              <div className="relative">
-                <div className="bg-neutral-200 rounded-2xl p-8 shadow-lg">
-                  <div className="grid grid-cols-2 gap-6">
-                    <div className="text-center">
-                      <div className="text-3xl font-bold text-neutral-800 mb-2">24/7</div>
-                      <div className="text-sm text-neutral-600">Operations Center</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-3xl font-bold text-neutral-800 mb-2">17</div>
-                      <div className="text-sm text-neutral-600">Regions Covered</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-3xl font-bold text-neutral-800 mb-2">10+</div>
-                      <div className="text-sm text-neutral-600">Years Experience</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-3xl font-bold text-neutral-800 mb-2">1M+</div>
-                      <div className="text-sm text-neutral-600">Operations</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          {/* Hero Slideshow */}
+          <div className="mb-8">
+            <HeroSlideshow 
+              slides={slideshowData}
+              autoAdvanceInterval={6000}
+              className="mx-4 sm:mx-6 lg:mx-8 mt-4"
+            />
+          </div>
+          
+          {/* Mission Statement */}
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+            <div className="text-center space-y-6">
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl text-neutral-900">
+                Disaster Response Operations
+                <span className="block text-neutral-700">Monitoring & Information Center</span>
+              </h2>
+              <p className="text-xl text-neutral-600 leading-relaxed max-w-4xl mx-auto">
+                DROMIC serves as the official Virtual Operations Center of the Department of Social Welfare and Development (DSWD) Philippines, operating under the Disaster Response Assistance and Management Bureau (DReAMB). As Vice Chair for Response and Early Recovery Pillar of the National Disaster Risk Reduction and Management Council (NDRRMC), DSWD ensures coordinated, protocol-driven disaster response that is clearly communicated to the public.
+              </p>
+              <p className="text-lg text-neutral-500 leading-relaxed max-w-3xl mx-auto">
+                Through comprehensive disaster response coordination, real-time monitoring, and transparent information management, DROMIC empowers resilient Filipino communities and promotes accountability in government disaster response efforts.
+              </p>
             </div>
           </div>
         </section>
+        
+        {/* Real-time Statistics Dashboard */}
+        <StatsDashboard 
+          className="-mt-8 relative z-10"
+          title="Real-time Operations Dashboard"
+          subtitle="Live statistics from disaster response operations across the Philippines"
+          showDescriptions={true}
+          animated={true}
+        />
 
+
+        {/* Regional News Section */}
+        <RegionalNewsSection />
+
+        {/* Quick Access Dashboard */}
+        <QuickAccessDashboard />
 
         {/* Our Services Section */}
         <section id="services" className="py-20 bg-gradient-to-b from-neutral-50 to-white">
