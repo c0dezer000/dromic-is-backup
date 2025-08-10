@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Users, Shield, MapPin, Activity } from 'lucide-react'
+import Link from 'next/link'
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -113,6 +114,13 @@ export default async function DashboardPage() {
                 <div className="font-medium text-neutral-900 text-base leading-6">Update Profile</div>
                 <div className="text-sm text-neutral-500 leading-5">Manage your account information</div>
               </button>
+              <Link
+                href="/incidentmanagement"
+                className="w-full block text-left p-3 rounded-lg border border-neutral-300 hover:bg-red-100 hover:border-red-300 transition-colors"
+              >
+                <div className="font-medium text-red-700 text-base leading-6">Incident Management</div>
+                <div className="text-sm text-neutral-500 leading-5">Log and track disaster incidents</div>
+              </Link>
               {(session?.user?.userLevel?.position === 'National' || session?.user?.userLevel?.position === 'Regional') && (
                 <button className="w-full text-left p-3 rounded-lg border border-neutral-300 hover:bg-neutral-100 hover:border-dromic-blue-300 transition-colors">
                   <div className="font-medium text-neutral-900 text-base leading-6">Manage Users</div>

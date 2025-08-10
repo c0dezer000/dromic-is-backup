@@ -1,0 +1,19 @@
+{
+  "Region I (Ilocos Region)": { "lat": 17.0544, "lng": 120.7046 },
+  "Region II (Cagayan Valley)": { "lat": 17.9754, "lng": 121.8107 },
+  "Region III (Central Luzon)": { "lat": 15.4827, "lng": 120.7120 },
+  "Region IV-A (CALABARZON)": { "lat": 14.1008, "lng": 121.0794 },
+  "MIMAROPA Region": { "lat": 13.0000, "lng": 121.0000 },
+  "Region V (Bicol Region)": { "lat": 13.4213, "lng": 123.4137 },
+  "Region VI (Western Visayas)": { "lat": 10.7202, "lng": 122.5621 },
+  "Region VII (Central Visayas)": { "lat": 10.3157, "lng": 123.8854 },
+  "Region VIII (Eastern Visayas)": { "lat": 11.2543, "lng": 124.9617 },
+  "Region IX (Zamboanga Peninsula)": { "lat": 7.5000, "lng": 122.5000 },
+  "Region X (Northern Mindanao)": { "lat": 8.4542, "lng": 124.6319 },
+  "Region XI (Davao Region)": { "lat": 7.3042, "lng": 126.0893 },
+  "Region XII (SOCCSKSARGEN)": { "lat": 6.2705, "lng": 124.6879 },
+  "National Capital Region (NCR)": { "lat": 14.5995, "lng": 120.9842 },
+  "Cordillera Administrative Region (CAR)": { "lat": 17.3527, "lng": 121.1150 },
+  "Region XIII (Caraga)": { "lat": 8.8015, "lng": 125.7409 },
+  "Bangsamoro Autonomous Region In Muslim Mindanao (BARMM)": { "lat": 7.3862, "lng": 124.4321 }
+}

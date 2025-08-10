@@ -1,0 +1,124 @@
+{
+  "categories": [
+    {
+      "name": "Natural Disasters",
+      "sub_cat": [
+        {
+          "name": "Hydrometeorological",
+          "disaster_types": [
+            { "name": "Typhoon" },
+            { "name": "Tropical Storm" },
+            { "name": "Southwest Monsoon (Habagat)" },
+            { "name": "Northeast Monsoon (Amihan)" },
+            { "name": "Thunderstorm" },
+            { "name": "Tornado" },
+            { "name": "Flood" },
+            { "name": "Flash Flood" },
+            { "name": "Storm Surge" },
+            { "name": "Drought" },
+            { "name": "El Niño" },
+            { "name": "La Niña" }
+          ]
+        },
+        {
+          "name": "Geological",
+          "disaster_types": [
+            { "name": "Earthquake" },
+            { "name": "Volcanic Eruption" },
+            { "name": "Landslide" },
+            { "name": "Ground Rupture" },
+            { "name": "Liquefaction" },
+            { "name": "Tsunami" },
+            { "name": "Sinkhole" }
+          ]
+        },
+        {
+          "name": "Biological",
+          "disaster_types": [
+            { "name": "Disease Outbreak" },
+            { "name": "Epidemic" },
+            { "name": "Pandemic" },
+            { "name": "Insect Infestation" },
+            { "name": "Animal Disease Outbreak" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Human-Induced Disasters",
+      "sub_cat": [
+        {
+          "name": "Fire Incidents",
+          "disaster_types": [
+            { "name": "Structural Fire" },
+            { "name": "Forest Fire" },
+            { "name": "Grassland Fire" },
+            { "name": "Industrial Fire" },
+            { "name": "Vehicle Fire" }
+          ]
+        },
+        {
+          "name": "Transportation Accidents",
+          "disaster_types": [
+            { "name": "Road Traffic Accident" },
+            { "name": "Maritime Accident" },
+            { "name": "Aviation Accident" },
+            { "name": "Railway Accident" }
+          ]
+        },
+        {
+          "name": "Industrial Accidents",
+          "disaster_types": [
+            { "name": "Chemical Spill" },
+            { "name": "Oil Spill" },
+            { "name": "Gas Leak" },
+            { "name": "Explosion" },
+            { "name": "Building Collapse" },
+            { "name": "Bridge Collapse" }
+          ]
+        },
+        {
+          "name": "Armed Conflict",
+          "disaster_types": [
+            { "name": "Terrorist Attack" },
+            { "name": "Armed Conflict" },
+            { "name": "Civil Unrest" },
+            { "name": "Mass Violence" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Other Emergencies",
+      "sub_cat": [
+        {
+          "name": "Environmental",
+          "disaster_types": [
+            { "name": "Environmental Pollution" },
+            { "name": "Toxic Waste" },
+            { "name": "Water Contamination" },
+            { "name": "Air Pollution" }
+          ]
+        },
+        {
+          "name": "Security Incidents",
+          "disaster_types": [
+            { "name": "Bomb Threat" },
+            { "name": "Hostage Situation" },
+            { "name": "Mass Evacuation" },
+            { "name": "Public Safety Threat" }
+          ]
+        },
+        {
+          "name": "Miscellaneous",
+          "disaster_types": [
+            { "name": "Power Outage" },
+            { "name": "Communication Breakdown" },
+            { "name": "Mass Casualty Incident" },
+            { "name": "Other" }
+          ]
+        }
+      ]
+    }
+  ]
+}

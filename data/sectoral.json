@@ -1,0 +1,37 @@
+{
+    "categories": [
+      {
+        "id": 1,
+        "name": "Persons with Special Needs",
+        "sub_categories": [
+          {"id": 101, "name": "Persons with Disabilities (PWDs)"},
+          {"id": 102, "name": "Senior Citizens"},
+          {"id": 103, "name": "Children in Need of Special Protection (CNSP)"},
+          {"id": 104, "name": "Persons Living with HIV (PLHIVs)"},
+          {"id": 105, "name": "Victims of Abuse and Violence"}
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Marginalized and Vulnerable Communities",
+        "sub_categories": [
+          {"id": 201, "name": "Indigenous Peoples (IPs) and Indigenous Cultural Communities (ICCs)"},
+          {"id": 202, "name": "Urban Poor and Homeless Families"},
+          {"id": 203, "name": "Fisherfolk and Farmers in Poverty"},
+          {"id": 204, "name": "Workers in the Informal Economy"},
+          {"id": 205, "name": "Displaced Persons and Internally Displaced Populations (IDPs)"},
+          {"id": 206, "name": "Solo Parents and Their Children"},
+          {"id": 207, "name": "Former Rebels and Their Families"}
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Crisis-Affected Populations",
+        "sub_categories": [
+          {"id": 301, "name": "Victims of Natural Disasters"},
+          {"id": 302, "name": "Conflict-Affected Communities"},
+          {"id": 303, "name": "Stranded Individuals and Families"}
+        ]
+      }
+    ]
+  }
