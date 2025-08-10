@@ -27,55 +27,62 @@ export function BreadcrumbNavigation({ items, className }: BreadcrumbNavigationP
   }
 
   return (
-    <nav
-      aria-label="Breadcrumb"
-      className={cn(
-        "flex items-center space-x-1 text-sm text-gray-600 dark:text-gray-400",
-        className
-      )}
-    >
-      <ol className="flex items-center space-x-1">
-        {/* Home icon as first item */}
-        <li>
-          <Link
-            href="/"
-            className="flex items-center hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            aria-label="Home"
-          >
-            <Home className="h-4 w-4" />
-          </Link>
-        </li>
-        
-        {breadcrumbItems.map((item, index) => {
-          const isLast = index === breadcrumbItems.length - 1;
-          
-          return (
-            <li key={index} className="flex items-center">
-              <ChevronRight className="h-4 w-4 mx-1 text-gray-400" aria-hidden="true" />
-              {item.href && !isLast ? (
-                <Link
-                  href={item.href}
-                  className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                  aria-current={item.current ? 'page' : undefined}
-                >
-                  {item.label}
-                </Link>
-              ) : (
-                <span
-                  className={cn(
-                    "font-medium",
-                    isLast ? "text-gray-900 dark:text-gray-100" : "text-gray-600 dark:text-gray-400"
-                  )}
-                  aria-current={isLast ? 'page' : undefined}
-                >
-                  {item.label}
-                </span>
-              )}
+    <div className={cn("bg-gradient-to-r from-neutral-50 to-neutral-100 border-b border-neutral-200", className)}>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <nav
+          aria-label="Breadcrumb"
+          className="py-4"
+        >
+          <ol className="flex items-center space-x-2 text-sm">
+            {/* Home icon as first item */}
+            <li>
+              <Link
+                href="/"
+                className="group flex items-center text-neutral-500 hover:text-[#1849a9] transition-all duration-200 hover:scale-105"
+                aria-label="Home"
+              >
+                <div className="p-1.5 rounded-lg bg-white shadow-sm group-hover:shadow-md transition-all duration-200 group-hover:bg-[#1849a9] group-hover:text-white">
+                  <Home className="h-4 w-4" />
+                </div>
+              </Link>
             </li>
-          );
-        })}
-      </ol>
-    </nav>
+            
+            {breadcrumbItems.map((item, index) => {
+              const isLast = index === breadcrumbItems.length - 1;
+              
+              return (
+                <li key={index} className="flex items-center">
+                  <div className="mx-2">
+                    <ChevronRight className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                  </div>
+                  {item.href && !isLast ? (
+                    <Link
+                      href={item.href}
+                      className="px-3 py-1.5 rounded-lg text-neutral-600 hover:text-[#1849a9] hover:bg-white hover:shadow-sm transition-all duration-200 font-medium"
+                      aria-current={item.current ? 'page' : undefined}
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <span
+                      className={cn(
+                        "px-3 py-1.5 rounded-lg font-semibold transition-all duration-200",
+                        isLast 
+                          ? "text-[#1849a9] bg-white shadow-sm border border-[#1849a9]/20" 
+                          : "text-neutral-600 hover:bg-white hover:shadow-sm"
+                      )}
+                      aria-current={isLast ? 'page' : undefined}
+                    >
+                      {item.label}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      </div>
+    </div>
   );
 }
 

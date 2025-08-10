@@ -38,6 +38,11 @@ const navigationItems: NavigationItem[] = [
     icon: Home
   },
   {
+    label: 'News',
+    href: '/news',
+    icon: Newspaper
+  },
+  {
     label: 'Dashboard',
     href: '/dashboard',
     icon: BarChart3,
@@ -55,14 +60,9 @@ const navigationItems: NavigationItem[] = [
     icon: FileText
   },
   {
-    label: 'Registry',
-    href: '/registry',
-    icon: Users
-  },
-  {
-    label: 'News',
-    href: '/news',
-    icon: Newspaper
+    label: 'Resources',
+    href: '/resources',
+    icon: FileText
   },
   {
     label: 'About',

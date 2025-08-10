@@ -9,8 +9,7 @@ import { Shield, Users, BarChart3, MapPin, Activity, AlertTriangle, Clock, Datab
 import { useState, useEffect } from 'react'
 import { HeroSlideshow } from '@/components/landing/hero-slideshow'
 import { StatsDashboard } from '@/components/landing/stats-dashboard'
-import { RegionalNewsSection } from '@/components/landing/regional-news-section'
-import { QuickAccessDashboard } from '@/components/landing/quick-access-dashboard'
+// Removed RegionalNewsSection and QuickAccessDashboard - moved to separate pages
 import { MobileNavigation } from '@/components/navigation/mobile-navigation'
 import { MegaMenu } from '@/components/navigation/mega-menu'
 import { SearchNavigation } from '@/components/navigation/search-navigation'
@@ -145,12 +144,98 @@ export default function Home() {
           animated={true}
         />
 
+        {/* Featured Services Section */}
+        <section className="py-16 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-12">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl mb-6">
+                <Zap className="w-8 h-8 text-white" />
+              </div>
+              <h2 className="text-4xl font-bold text-neutral-900 mb-4">Featured Services</h2>
+              <p className="text-xl text-neutral-600 max-w-3xl mx-auto leading-relaxed">
+                Quick access to essential DROMIC-IS services for emergency response and community engagement.
+              </p>
+            </div>
+            
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-5xl mx-auto">
+              {/* Responder Registry */}
+              <Card className="group hover:shadow-2xl hover:-translate-y-3 transition-all duration-500 border-0 bg-white overflow-hidden">
+                <CardHeader className="bg-gradient-to-br from-blue-500 to-blue-600 text-white p-8">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                      <Users className="w-8 h-8 text-white" />
+                    </div>
+                    <ExternalLink className="w-5 h-5 text-white/80 group-hover:text-white transition-colors" />
+                  </div>
+                  <CardTitle className="text-2xl font-bold mb-2">Responder Registry</CardTitle>
+                  <CardDescription className="text-blue-100 text-base leading-relaxed">
+                    Register as an emergency responder or search for available response teams in your area.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-8">
+                  <div className="space-y-4 mb-6">
+                    <div className="flex items-center text-neutral-600">
+                      <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                      <span>Quick registration process</span>
+                    </div>
+                    <div className="flex items-center text-neutral-600">
+                      <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                      <span>Team coordination tools</span>
+                    </div>
+                    <div className="flex items-center text-neutral-600">
+                      <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                      <span>Real-time availability status</span>
+                    </div>
+                  </div>
+                  <Link href="/registry/responders">
+                    <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-all duration-300 group-hover:scale-105">
+                      Access Responder Registry
+                      <ChevronRight className="w-5 h-5 ml-2" />
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
 
-        {/* Regional News Section */}
-        <RegionalNewsSection />
-
-        {/* Quick Access Dashboard */}
-        <QuickAccessDashboard />
+              {/* e-Reklamo System */}
+              <Card className="group hover:shadow-2xl hover:-translate-y-3 transition-all duration-500 border-0 bg-white overflow-hidden">
+                <CardHeader className="bg-gradient-to-br from-green-500 to-green-600 text-white p-8">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                      <Mail className="w-8 h-8 text-white" />
+                    </div>
+                    <ExternalLink className="w-5 h-5 text-white/80 group-hover:text-white transition-colors" />
+                  </div>
+                  <CardTitle className="text-2xl font-bold mb-2">e-Reklamo System</CardTitle>
+                  <CardDescription className="text-green-100 text-base leading-relaxed">
+                    Submit complaints, feedback, or report issues related to disaster response operations.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-8">
+                  <div className="space-y-4 mb-6">
+                    <div className="flex items-center text-neutral-600">
+                      <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                      <span>Anonymous reporting option</span>
+                    </div>
+                    <div className="flex items-center text-neutral-600">
+                      <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                      <span>Real-time status tracking</span>
+                    </div>
+                    <div className="flex items-center text-neutral-600">
+                      <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
+                      <span>Direct government response</span>
+                    </div>
+                  </div>
+                  <Link href="/e-reklamo">
+                    <Button className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-lg transition-all duration-300 group-hover:scale-105">
+                      Submit e-Reklamo Report
+                      <ChevronRight className="w-5 h-5 ml-2" />
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </section>
 
         {/* Our Services Section */}
         <section id="services" className="py-20 bg-gradient-to-b from-neutral-50 to-white">
