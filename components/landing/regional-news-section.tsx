@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { NewsCard } from './news-card';
 import { NewsFilter } from './news-filter';
 import { regionalNews } from '@/lib/data/news-data';
-import { ChevronRight, Newspaper, AlertCircle } from 'lucide-react';
+import { ChevronRight, AlertCircle } from 'lucide-react';
 import type { Region, DisasterType, IncidentStatus } from '@/lib/constants/regions';
 
 interface RegionalNewsSectionProps {
@@ -72,30 +72,17 @@ export function RegionalNewsSection({ showAll = false, maxItems = 6 }: RegionalN
   const monitoringCount = regionalNews.filter(news => news.status === 'Monitoring').length;
 
   return (
-    <section className="py-12 bg-gray-50">
+    <section className="py-8 bg-white">
       <div className="container mx-auto px-4">
-        {/* Section Header */}
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Newspaper className="h-8 w-8 text-blue-600" />
-            <h2 className="text-3xl font-bold text-gray-900">
-              Regional News &amp; Updates
-            </h2>
+        {/* Quick Stats */}
+        <div className="flex items-center justify-center gap-6 mb-8">
+          <div className="flex items-center gap-2 text-sm">
+            <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+            <span className="font-medium">{activeIncidentsCount} Active Incidents</span>
           </div>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-            Stay informed with real-time updates on disaster incidents and emergency responses across all Philippine regions.
-          </p>
-          
-          {/* Quick Stats */}
-          <div className="flex items-center justify-center gap-6 mt-6">
-            <div className="flex items-center gap-2 text-sm">
-              <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-              <span className="font-medium">{activeIncidentsCount} Active Incidents</span>
-            </div>
-            <div className="flex items-center gap-2 text-sm">
-              <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-              <span className="font-medium">{monitoringCount} Under Monitoring</span>
-            </div>
+          <div className="flex items-center gap-2 text-sm">
+            <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
+            <span className="font-medium">{monitoringCount} Under Monitoring</span>
           </div>
         </div>
 
@@ -120,7 +107,7 @@ export function RegionalNewsSection({ showAll = false, maxItems = 6 }: RegionalN
 
         {/* Filters */}
         {showFilters && (
-          <div className="mb-8 p-6 bg-white rounded-lg border">
+          <div className="mb-8 p-6 bg-gray-50 rounded-lg border border-gray-200">
             <NewsFilter
               onFilterChange={setFilters}
               activeFilters={filters}

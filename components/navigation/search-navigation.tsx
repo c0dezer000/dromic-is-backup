@@ -158,15 +158,7 @@ export function SearchNavigation({ className }: SearchNavigationProps) {
     inputRef.current?.focus();
   };
 
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
-      case 'page': return BarChart3;
-      case 'feature': return FileText;
-      case 'report': return FileText;
-      case 'news': return FileText;
-      default: return FileText;
-    }
-  };
+
 
   const getCategoryColor = (category: string) => {
     switch (category) {

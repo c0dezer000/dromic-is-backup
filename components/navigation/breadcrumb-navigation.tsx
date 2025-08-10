@@ -141,9 +141,7 @@ export const BREADCRUMB_CONFIGS: Record<string, BreadcrumbItem[]> = {
   '/reports': [
     { label: 'Situation Reports', current: true }
   ],
-  '/registry': [
-    { label: 'Responder Registry', current: true }
-  ],
+
   '/about': [
     { label: 'About Us', current: true }
   ]
