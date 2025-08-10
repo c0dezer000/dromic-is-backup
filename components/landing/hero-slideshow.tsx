@@ -21,6 +21,8 @@ export function HeroSlideshow({
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [isMounted, setIsMounted] = useState(false);
 
   const nextSlide = useCallback(() => {
     setCurrentSlide((prev) => (prev + 1) % slides.length);
@@ -37,6 +39,35 @@ export function HeroSlideshow({
   const togglePlayPause = useCallback(() => {
     setIsPlaying((prev) => !prev);
   }, []);
+
+  // Mount detection for hydration safety
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  // Progress tracking
+  useEffect(() => {
+    if (!isPlaying || isHovered || slides.length <= 1 || !isMounted) {
+      setProgress(0);
+      return;
+    }
+
+    setProgress(0);
+    const startTime = Date.now();
+    
+    const progressInterval = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const newProgress = (elapsed / autoAdvanceInterval) * 100;
+      
+      if (newProgress >= 100) {
+        setProgress(0);
+      } else {
+        setProgress(newProgress);
+      }
+    }, 50);
+
+    return () => clearInterval(progressInterval);
+  }, [currentSlide, isPlaying, isHovered, autoAdvanceInterval, slides.length, isMounted]);
 
   // Auto-advance functionality
   useEffect(() => {
@@ -186,12 +217,12 @@ export function HeroSlideshow({
       </div>
 
       {/* Progress Bar */}
-      {isPlaying && !isHovered && (
+      {isPlaying && !isHovered && isMounted && (
         <div className="absolute bottom-0 left-0 w-full h-1 bg-black/20">
           <div 
             className="h-full bg-white transition-all duration-100 ease-linear"
             style={{
-              width: `${((Date.now() % autoAdvanceInterval) / autoAdvanceInterval) * 100}%`
+              width: `${progress}%`
             }}
           />
         </div>
@@ -199,3 +230,5 @@ export function HeroSlideshow({
     </div>
   );
 }
+
+export default HeroSlideshow;

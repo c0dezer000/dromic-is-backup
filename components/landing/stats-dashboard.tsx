@@ -23,6 +23,7 @@ export function StatsDashboard({
   const [stats, setStats] = useState<StatCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lastRefreshTime, setLastRefreshTime] = useState<string>('');
 
   useEffect(() => {
     // Simulate loading delay for realistic experience
@@ -36,6 +37,7 @@ export function StatsDashboard({
         
         const statsData = getStatCards();
         setStats(statsData);
+        setLastRefreshTime(new Date().toLocaleTimeString());
       } catch (err) {
         setError('Failed to load statistics. Please try again.');
         console.error('Error loading stats:', err);
@@ -53,6 +55,7 @@ export function StatsDashboard({
     setTimeout(() => {
       const statsData = getStatCards();
       setStats(statsData);
+      setLastRefreshTime(new Date().toLocaleTimeString());
       setIsLoading(false);
     }, 500);
   };
@@ -153,7 +156,7 @@ export function StatsDashboard({
         {/* Additional Info */}
         <div className="mt-10 text-center">
           <p className="text-sm text-gray-500">
-            Data is updated every 5 minutes. Last refresh: {new Date().toLocaleTimeString()}
+            Data is updated every 5 minutes.{lastRefreshTime && ` Last refresh: ${lastRefreshTime}`}
           </p>
           <div className="mt-4 flex justify-center space-x-6 text-xs text-gray-400">
             <div className="flex items-center">
@@ -199,3 +202,5 @@ export function CompactStatsDashboard({
     </div>
   );
 }
+
+export default StatsDashboard;
