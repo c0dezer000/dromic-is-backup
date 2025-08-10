@@ -1,36 +1,286 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DROMIC Integrated System (DROMIC-IS)
 
-## Getting Started
+<img src="public/DROMICIS02.png" alt="DROMIC-IS Logo" width="200" style="display: block; margin: 0 auto;">
 
-First, run the development server:
+**Disaster Response Operations Monitoring and Information Center Integrated System**
+
+A modern web-based application designed to streamline and manage disaster response efforts, helping track incidents, manage evacuation centers, and monitor assistance distribution to provide real-time information for timely and effective humanitarian aid.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Technology Stack](#technology-stack)
+- [Prerequisites](#prerequisites)
+- [Installation](#installation)
+- [Development Workflow](#development-workflow)
+- [Project Structure](#project-structure)
+- [User Roles & Permissions](#user-roles--permissions)
+- [Contributing](#contributing)
+- [Documentation](#documentation)
+- [License](#license)
+
+## Overview
+
+DROMIC-IS is a comprehensive disaster response management system that enables different levels of government units to collaborate effectively during emergency situations. The system supports hierarchical data flow from Local Government Units (LGUs) to Field Officers (FOs) to Central Office (CO), ensuring accurate and timely disaster response coordination.
+
+### Key Objectives
+
+- **Real-time Monitoring**: Track disaster incidents and their impact across different locations
+- **Evacuation Management**: Monitor evacuation centers, capacity, and evacuee demographics
+- **Assistance Tracking**: Log and track distribution of relief goods and aid
+- **Data Validation**: Ensure data accuracy through structured validation workflows
+- **Hierarchical Reporting**: Generate reports at barangay, city, provincial, and national levels
+
+## Features
+
+### Core Functionality
+
+- **🚨 Incident Management**: Create and manage disaster events with detailed location-specific reports
+- **🏠 Evacuation Center Tracking**: Monitor shelter status, capacity, and evacuee demographics
+- **📦 Assistance Distribution**: Log food and non-food item distribution with detailed tracking
+- **✅ Data Validation**: Built-in validation workflows with communication threads
+- **📊 Multi-level Reporting**: Generate narrative and spreadsheet reports for different jurisdictional levels
+- **👥 Role-based Access Control**: Secure access based on user roles and jurisdictional assignments
+- **📱 Responsive Design**: Mobile-friendly interface for field operations
+
+### User Workflows
+
+- **LGU Users**: Create incident details, evacuation reports, and assistance records for their jurisdiction
+- **Field Officers**: Validate LGU reports and aggregate data for regional oversight
+- **Central Office**: Monitor national-level data and generate consolidated reports
+
+## Technology Stack
+
+### Frontend
+- **Framework**: Next.js 15.4.4 (App Router)
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS
+- **UI Components**: Shadcn/UI + Radix UI
+- **Forms**: React Hook Form + Zod validation
+- **State Management**: TanStack Query (React Query)
+
+### Backend
+- **Runtime**: Node.js
+- **Database**: PostgreSQL (Neon serverless)
+- **ORM**: Prisma
+- **Authentication**: NextAuth.js v5
+- **API**: Next.js API Routes + Server Actions
+
+### Development Tools
+- **Package Manager**: npm
+- **Linting**: ESLint
+- **Type Checking**: TypeScript
+- **Database Management**: Prisma Studio
+
+## Prerequisites
+
+Before setting up the project, ensure you have the following installed:
+
+- **Node.js** (v18.0.0 or higher)
+- **npm** (v8.0.0 or higher)
+- **Git**
+- **PostgreSQL** (for local development) or access to Neon database
+
+## Installation
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+cd dromic-is
+```
+
+### 2. Install Dependencies
+
+```bash
+npm install
+```
+
+### 3. Environment Setup
+
+Create a `.env.local` file in the root directory:
+
+```env
+# Database
+DATABASE_URL="postgresql://username:password@localhost:5432/dromic_is"
+
+# NextAuth.js
+NEXTAUTH_SECRET="your-secret-key-here"
+NEXTAUTH_URL="http://localhost:3000"
+
+# Optional: For production
+# NEXTAUTH_URL="https://your-domain.com"
+```
+
+### 4. Database Setup
+
+```bash
+# Generate Prisma client
+npx prisma generate
+
+# Run database migrations
+npx prisma db push
+
+# (Optional) Seed the database
+npx prisma db seed
+```
+
+### 5. Start Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The application will be available at [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Development Workflow
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Branch Strategy
 
-## Learn More
+We follow a Git Flow branching model:
 
-To learn more about Next.js, take a look at the following resources:
+- **`main`**: Production-ready code
+- **`staging`**: Pre-production testing environment
+- **`development`**: Integration branch for features
+- **`feature/*`**: Individual feature branches
+- **`hotfix/*`**: Critical bug fixes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Workflow Steps
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **Create Feature Branch**
+   ```bash
+   git checkout development
+   git pull origin development
+   git checkout -b feature/your-feature-name
+   ```
 
-## Deploy on Vercel
+2. **Development**
+   ```bash
+   # Make your changes
+   npm run dev  # Test locally
+   npm run lint # Check code quality
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. **Commit Changes**
+   ```bash
+   git add .
+   git commit -m "feat: add your feature description"
+   git push origin feature/your-feature-name
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+4. **Create Pull Request**
+   - Create PR from `feature/your-feature-name` to `development`
+   - Request code review
+   - Ensure all tests pass
+
+5. **Deployment Process**
+   ```bash
+   # After PR approval and merge to development
+   development → staging (for testing)
+   staging → main (for production)
+   ```
+
+### Available Scripts
+
+```bash
+npm run dev          # Start development server with Turbopack
+npm run build        # Build for production
+npm run start        # Start production server
+npm run lint         # Run ESLint
+npx prisma studio    # Open Prisma database browser
+npx prisma generate  # Generate Prisma client
+```
+
+## Project Structure
+
+```
+dromic-is/
+├── app/                          # Next.js App Router
+│   ├── (auth)/                   # Authentication pages
+│   │   ├── login/
+│   │   └── register/
+│   ├── dashboard/                # Protected dashboard routes
+│   │   ├── profile/
+│   │   └── users/
+│   ├── api/                      # API routes
+│   │   ├── auth/
+│   │   ├── profile/
+│   │   └── users/
+│   ├── globals.css
+│   ├── layout.tsx
+│   └── page.tsx
+├── components/                   # Reusable UI components
+│   ├── ui/                       # Shadcn/UI components
+│   ├── forms/                    # Form components
+│   ├── dashboard/                # Dashboard-specific components
+│   └── providers.tsx             # Context providers
+├── lib/                          # Utility functions
+│   ├── auth.ts                   # NextAuth configuration
+│   ├── db.ts                     # Prisma client
+│   ├── utils.ts                  # General utilities
+│   └── validations/              # Zod schemas
+├── prisma/
+│   └── schema.prisma             # Database schema
+├── types/                        # TypeScript definitions
+├── documents/                    # Project documentation
+└── public/                       # Static assets
+```
+
+## User Roles & Permissions
+
+| Role | Level | Permissions |
+|------|-------|-------------|
+| **LGU User** | Barangay/City | Create incident details, evacuation reports, assistance records for assigned jurisdiction |
+| **Field Officer (FO)** | Provincial/Regional | Validate LGU reports, create incidents, aggregate regional data |
+| **Central Office (CO)** | National | View all data, generate national reports, monitor validation processes |
+| **Admin** | System | User management, system configuration, full access |
+| **Super Admin** | System | Complete system control, user role management |
+
+## Contributing
+
+We welcome contributions from the development team! Please follow these guidelines:
+
+### Code Standards
+
+- **TypeScript**: All code must be properly typed
+- **ESLint**: Follow the configured linting rules
+- **Naming Conventions**: 
+  - Components: `PascalCase.tsx`
+  - Files: `kebab-case.ts`
+  - Variables: `camelCase`
+  - Constants: `SCREAMING_SNAKE_CASE`
+
+### Pull Request Process
+
+1. Ensure your code follows the established patterns
+2. Add appropriate tests for new features
+3. Update documentation if needed
+4. Request review from team members
+5. Address feedback before merging
+
+### Development Guidelines
+
+- Use Server Components by default, Client Components only when necessary
+- Implement proper error handling and validation
+- Follow the established folder structure
+- Use Prisma for all database operations
+- Implement proper authentication checks
+
+## Documentation
+
+Detailed documentation is available in the `documents/` folder:
+
+- [System Overview](documents/DROMIC-IS_System_Overview.md)
+- [System Architecture](documents/DROMIC-IS_System_Architecture.md)
+- [Implementation Guide](documents/06_Implementation_Guide_and_Best_Practices.md)
+- [Database Documentation](documents/DbDocumentation.md)
+- [Design System](documents/Design_System_and_Style_Guide.md)
+
+## License
+
+This project is proprietary software developed for disaster response operations. All rights reserved.
+
+---
+
+**For support or questions, please contact the development team or refer to the project documentation.**
