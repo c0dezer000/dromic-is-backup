@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
@@ -11,11 +11,19 @@ import { Input } from '@/components/ui/input'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
-import { Eye, EyeOff, User, Mail, Lock, Phone, MapPin, Briefcase } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Eye, EyeOff, User, Mail, Lock, Phone, MapPin, Briefcase, Users } from 'lucide-react'
 import { registerSchema, step1Schema, step2Schema, step3Schema, type RegisterInput } from '@/lib/validations/auth'
 import { toast } from 'sonner'
 
 type StepData = Partial<RegisterInput>
+
+interface UserLevel {
+  id: string
+  position: string
+  abbreviation: string
+  userLevel: string
+}
 
 export function RegisterForm() {
   const [currentStep, setCurrentStep] = useState(1)
@@ -25,6 +33,7 @@ export function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [stepData, setStepData] = useState<StepData>({})
+  const [userLevels, setUserLevels] = useState<UserLevel[]>([])
   const router = useRouter()
 
   const form = useForm<RegisterInput>({
@@ -44,9 +53,10 @@ export function RegisterForm() {
       region: '',
       province: '',
       city: '',
-      barangay: '',
+      position: '',
       jobTitle: '',
       division: '',
+      qrtOptIn: false,
       termsAccepted: false,
       ...stepData,
     },
@@ -54,9 +64,28 @@ export function RegisterForm() {
     reValidateMode: 'onSubmit'
   })
 
-  const nextStep = () => {
+  // Fetch user levels on component mount
+  useEffect(() => {
+    const fetchUserLevels = async () => {
+      try {
+        const response = await fetch('/api/user-levels', { cache: 'no-store' })
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+        const data = await response.json()
+        setUserLevels(Array.isArray(data) ? data : [])
+      } catch (error: any) {
+        console.error('Failed to fetch user levels:', error)
+        toast.error(`Failed to fetch user levels. Please try again later.`)
+      }
+    }
+    fetchUserLevels()
+  }, [])
+
+  const nextStep = async () => {
     let schemaToValidate: any = null
     let fieldsToValidate: (keyof RegisterInput)[] = []
+    const currentData = form.getValues()
 
     if (currentStep === 1) {
       schemaToValidate = step1Schema
@@ -66,7 +95,7 @@ export function RegisterForm() {
       fieldsToValidate = ['firstName', 'lastName', 'dateOfBirth', 'phoneNumber', 'address']
     } else if (currentStep === 3) {
       schemaToValidate = step3Schema
-      fieldsToValidate = ['region', 'province', 'city', 'jobTitle', 'division']
+      fieldsToValidate = ['region', 'province', 'city', 'position', 'jobTitle', 'division', 'qrtOptIn']
     }
 
     const formData = form.getValues()
@@ -78,7 +107,77 @@ export function RegisterForm() {
     const result = schemaToValidate.safeParse(dataToValidate)
 
     if (result.success) {
-      const currentData = form.getValues()
+      // Additional validation for step 1: check username and email availability
+      if (currentStep === 1) {
+        try {
+          setIsLoading(true)
+          const response = await fetch('/api/auth/check-availability', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+               username: currentData.username,
+               email: currentData.email,
+             }),
+          })
+
+          const data = await response.json()
+
+          if (!data.available) {
+            if (data.conflicts.includes('username') && data.conflicts.includes('email')) {
+              toast.error('Both username and email already exist. Please choose different ones.')
+            } else if (data.conflicts.includes('username')) {
+              toast.error('Username already exists. Please choose a different username.')
+            } else if (data.conflicts.includes('email')) {
+              toast.error('Email already exists. Please use a different email address.')
+            }
+            setIsLoading(false)
+            return
+          }
+        } catch (error) {
+          console.error('Error checking availability:', error)
+          toast.error('Unable to verify username and email availability. Please try again.')
+          setIsLoading(false)
+          return
+        } finally {
+          setIsLoading(false)
+        }
+      }
+
+      // Additional validation for step 2: check phone number availability
+      if (currentStep === 2) {
+        try {
+          setIsLoading(true)
+          const response = await fetch('/api/auth/check-availability', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+               phone_number: currentData.phoneNumber,
+             }),
+          })
+
+          const data = await response.json()
+
+          if (!data.available) {
+            if (data.conflicts.includes('phone number')) {
+              toast.error('Phone number already exists. Please use a different phone number.')
+            }
+            setIsLoading(false)
+            return
+          }
+        } catch (error) {
+          console.error('Error checking phone number availability:', error)
+          toast.error('Unable to verify phone number availability. Please try again.')
+          setIsLoading(false)
+          return
+        } finally {
+          setIsLoading(false)
+        }
+      }
+
       const newStepData = { ...stepData, ...currentData }
       setStepData(newStepData)
       setCurrentStep(prev => prev + 1)
@@ -169,7 +268,7 @@ export function RegisterForm() {
     } else if (currentStep === 2) {
       currentStepFields = ['firstName', 'lastName', 'dateOfBirth', 'phoneNumber', 'address']
     } else if (currentStep === 3) {
-      currentStepFields = ['region', 'province', 'city', 'jobTitle', 'division']
+      currentStepFields = ['region', 'province', 'city', 'position', 'jobTitle', 'division', 'qrtOptIn']
     }
     
     // Collect error messages only for current step fields
@@ -691,15 +790,27 @@ export function RegisterForm() {
                     
                     <FormField
                       control={form.control}
-                      name="barangay"
+                      name="position"
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input 
-                              placeholder="Barangay"
-                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
-                              {...field} 
-                            />
+                            <div className="relative">
+                              <Users className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5 z-10" />
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger aria-label="Select position" className="pl-10 h-12 w-full rounded-lg border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 !h-12">
+                                  <SelectValue placeholder="Select your position *" />
+                                </SelectTrigger>
+                                <SelectContent className="w-full">
+                                  {userLevels.map((level) => (
+                                    <SelectItem key={level.id} value={level.id} className="truncate max-w-full">
+                                      <span className="truncate block">
+                                        {level.position.length > 25 ? `${level.position.substring(0, 25)}...` : level.position} ({level.abbreviation})
+                                      </span>
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
                           </FormControl>
                         </FormItem>
                       )}
@@ -742,6 +853,29 @@ export function RegisterForm() {
                       )}
                     />
                   </div>
+                  
+                  {/* QRT Opt-in Checkbox */}
+                  <FormField
+                    control={form.control}
+                    name="qrtOptIn"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex items-center space-x-2 py-2">
+                          <FormControl>
+                            <Checkbox 
+                              id="qrtOptIn"
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              className="h-4 w-4 border-secondary-500 text-secondary-500 data-[state=checked]:bg-secondary-500 data-[state=checked]:border-secondary-500"
+                            />
+                          </FormControl>
+                          <FormLabel htmlFor="qrtOptIn" className="text-xs sm:text-sm text-neutral-700 cursor-pointer">
+                            I want to join the Quick Response Team (QRT)
+                          </FormLabel>
+                        </div>
+                      </FormItem>
+                    )}
+                  />
               </div>
               )}
               

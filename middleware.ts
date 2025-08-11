@@ -13,6 +13,7 @@ const publicRoutes = [
   '/api/auth/signin',
   '/api/auth/signup',
   '/api/auth/callback',
+  '/api/user-levels',
 ]
 
 // Define admin-only routes

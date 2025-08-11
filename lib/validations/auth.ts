@@ -70,9 +70,10 @@ export const registerSchema = z.object({
   region: z.string().min(1, 'Region is required').max(50),
   province: z.string().min(1, 'Province is required').max(50),
   city: z.string().min(1, 'City/Municipality is required').max(50),
-  barangay: z.string().max(50).optional(),
+  position: z.string().min(1, 'Position is required'),
   jobTitle: z.string().max(100).optional(),
   division: z.string().max(100).optional(),
+  qrtOptIn: z.boolean().default(false),
   
   // Terms acceptance
   termsAccepted: z.boolean().refine(val => val === true, {
@@ -123,9 +124,10 @@ export const step3Schema = registerSchema.pick({
   region: true,
   province: true,
   city: true,
-  barangay: true,
+  position: true,
   jobTitle: true,
   division: true,
+  qrtOptIn: true,
 })
 
 export type LoginInput = z.infer<typeof loginSchema>
