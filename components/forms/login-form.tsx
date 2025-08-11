@@ -46,11 +46,33 @@ export function LoginForm() {
 
       if (result?.error) {
         if (result.error === 'CredentialsSignin') {
-          setError('Invalid email/username or password. Please check your credentials and try again.')
-          toast.error('Invalid email/username or password. Please check your credentials and try again.')
+          // Check if it's specifically an inactive account by re-checking the account status
+          try {
+            const checkResponse = await fetch('/api/auth/check-account-status', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: data.email })
+            })
+            const checkData = await checkResponse.json()
+            
+            if (checkData.exists && checkData.status !== 'active') {
+              setError('Your account is inactive. Please contact administrator.')
+              toast.error('Your account is inactive. Please contact administrator.')
+            } else {
+              setError('Invalid email/username or password.')
+              toast.error('Invalid email/username or password.')
+            }
+          } catch {
+            // If check fails, show generic message
+            setError('Invalid email/username or password.')
+            toast.error('Invalid email/username or password.')
+          }
         } else if (result.error === 'AccessDenied') {
-          setError('Access denied. Your account may be suspended or require verification.')
-          toast.error('Access denied. Your account may be suspended or require verification.')
+          setError('Access denied. Please contact your administrator.')
+          toast.error('Access denied. Please contact your administrator.')
+        } else if (result.error === 'ACCOUNT_INACTIVE') {
+          setError('Your account is inactive. Please contact administrator.')
+          toast.error('Your account is inactive. Please contact administrator.')
         } else {
           setError('Authentication failed. Please try again.')
           toast.error('Authentication failed. Please try again.')
@@ -63,8 +85,15 @@ export function LoginForm() {
       }
     } catch (error) {
       console.error('Login error:', error)
-      setError('Network error. Please check your connection and try again.')
-      toast.error('Network error. Please check your connection and try again.')
+      
+      // Check if it's an account inactive error
+      if (error instanceof Error && (error.message.includes('ACCOUNT_INACTIVE') || error.cause?.message === 'ACCOUNT_INACTIVE')) {
+        setError('Your account is inactive. Please contact administrator.')
+        toast.error('Your account is inactive. Please contact administrator.')
+      } else {
+        setError('Network error. Please check your connection and try again.')
+        toast.error('Network error. Please check your connection and try again.')
+      }
     } finally {
       setIsLoading(false)
     }
