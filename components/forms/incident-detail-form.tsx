@@ -29,6 +29,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
     partially_damaged: "",
     totally_damaged: "",
     summary: "",
+    date_of_occurrence: "",
   });
 
   const [disasterOptions, setDisasterOptions] = useState<{ category: string; sub_cat: string; type: string; value: string }[]>([]);
@@ -177,6 +178,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
           affected_individuals: Number.parseInt(formData.affected_individuals) || 0,
           partially_damaged: Number.parseInt(formData.partially_damaged) || 0,
           totally_damaged: Number.parseInt(formData.totally_damaged) || 0,
+          date_of_occurrence: formData.date_of_occurrence,
         }),
       });
 
@@ -192,20 +194,12 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
   };
 
   return (
-    <Card className="max-w-4xl mx-auto">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>Add Incident Detail Report</CardTitle>
-            <CardDescription>Submit detailed information about the incident impact in your area</CardDescription>
-          </div>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-6">
+    <div className="w-full max-w-5xl mx-auto bg-white p-8 rounded-xl shadow-md">
+      <div className="mb-8">
+        <h2 className="text-2xl font-bold text-gray-900">Add Incident Detail Report</h2>
+        <p className="text-gray-600 mt-2">Submit detailed information about the incident impact in your area</p>
+      </div>
+      <form className="space-y-6">
           {/* Incident Name Field */}
           <div className="space-y-2">
             <Label htmlFor="incident_name">Incident Name *</Label>
@@ -214,6 +208,18 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
               value={formData.incident_name}
               onChange={(e) => setFormData({ ...formData, incident_name: e.target.value })}
               placeholder="e.g., Typhoon Egay - Santa Rosa"
+              required
+            />
+          </div>
+
+          {/* Date of Occurrence Field */}
+          <div className="space-y-2">
+            <Label htmlFor="date_of_occurrence">Date of Occurrence *</Label>
+            <Input
+              id="date_of_occurrence"
+              type="date"
+              value={formData.date_of_occurrence}
+              onChange={(e) => setFormData({ ...formData, date_of_occurrence: e.target.value })}
               required
             />
           </div>
@@ -418,9 +424,6 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
 
           {/* Action Buttons */}
           <div className="flex gap-4 pt-4">
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
             <Button
               type="button"
               variant="outline"
@@ -440,7 +443,6 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+      </div>
   );
 }

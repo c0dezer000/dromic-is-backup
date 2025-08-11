@@ -11,11 +11,9 @@ export async function GET(request: NextRequest) {
 
     console.log('Fetching incidents for user:', session.user.id);
 
-    // Fetch incidents with their details for proper aggregation
+    // Fetch incidents
     const incidents = await db.incident.findMany({
       where: {
-        // Filter by user's created incidents or all incidents based on role
-        // Uncomment below if you want to filter by user's jurisdiction
         // created_by: session.user.id,
       },
       include: {
@@ -29,10 +27,8 @@ export async function GET(request: NextRequest) {
       orderBy: { reported_datetime: 'desc' },
     });
 
-    console.log(`Found ${incidents.length} incidents in database`);
-
-    // Get incident details for all incidents to calculate aggregations
-    const incidentIds = incidents.map(incident => incident.id);
+    // Get incident details for all incidents
+    const incidentIds = incidents.map((incident: any) => incident.id);
     const incidentDetails = await db.incident_details.findMany({
       where: {
         incident_id: {
@@ -41,9 +37,26 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    // Debug: Log raw incident count
-    console.log(`Returning raw incident count: ${incidents.length}`);
-    return Response.json(incidents);
+    // Aggregate affected families and individuals per incident
+    const incidentDetailsByIncident = incidentDetails.reduce((acc: Record<string, any[]>, detail: any) => {
+      if (!acc[detail.incident_id]) acc[detail.incident_id] = [];
+      acc[detail.incident_id].push(detail);
+      return acc;
+    }, {} as Record<string, any[]>);
+
+    const incidentsWithTotals = incidents.map((incident: any) => {
+      const details = incidentDetailsByIncident[incident.id] || [];
+      const total_affected_families = details.reduce((sum: number, d: any) => sum + (d.affected_families || 0), 0);
+      const total_affected_individuals = details.reduce((sum: number, d: any) => sum + (d.affected_individuals || 0), 0);
+      return {
+        ...incident,
+        total_affected_families,
+        total_affected_individuals,
+      };
+    });
+
+    console.log(`Returning incidents with totals: ${incidentsWithTotals.length}`);
+    return Response.json(incidentsWithTotals);
   } catch (error) {
     console.error('Incidents fetch error:', error);
     return Response.json({ error: 'Internal server error' }, { status: 500 });

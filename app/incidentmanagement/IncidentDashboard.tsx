@@ -2,6 +2,7 @@
 "use client";
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
+import { signOut } from 'next-auth/react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { AlertTriangle, Users, Clock, MapPin, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -97,7 +98,14 @@ export default function IncidentDashboard() {
 
   // ...existing code...
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-50 p-6 relative">
+      {/* Logout Button aligned to top right */}
+      <button
+        onClick={() => signOut()}
+        className="absolute top-0 right-0 mt-4 mr-4 px-4 py-2 bg-red-600 text-white rounded-lg shadow hover:bg-red-700 transition-colors"
+      >
+        Logout
+      </button>
       <div className="max-w-7xl mx-auto">
         {/* User Details */}
         <div className="mb-8">
