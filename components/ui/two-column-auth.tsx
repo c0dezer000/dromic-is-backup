@@ -34,12 +34,12 @@ export function TwoColumnAuthForm({ children, className }: TwoColumnAuthFormProp
   return (
     <section
       className={cn(
-        'flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-neutral-50 order-2 lg:order-1 min-h-screen lg:min-h-0',
+        'flex items-center justify-center p-3 xs:p-4 sm:p-6 lg:p-8 bg-neutral-50 order-2 lg:order-1 min-h-screen lg:min-h-0',
         className
       )}
       aria-label="Login form section"
     >
-      <div className="w-full max-w-[400px] mx-auto space-y-6">{children}</div>
+      <div className="w-full max-w-[360px] xs:max-w-[400px] mx-auto space-y-4 xs:space-y-5 sm:space-y-6">{children}</div>
     </section>
   )
 }
@@ -48,7 +48,7 @@ export function TwoColumnAuthPanel({ children, className }: TwoColumnAuthPanelPr
   return (
     <aside
       className={cn(
-        'hidden lg:flex bg-primary text-white overflow-y-auto order-1 lg:order-2 min-h-48 lg:min-h-screen flex-col',
+        'hidden lg:flex bg-primary text-white overflow-y-auto order-1 lg:order-2 min-h-screen flex-col',
         className
       )}
       aria-label="Branding and information panel"

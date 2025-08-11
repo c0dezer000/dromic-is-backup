@@ -7,6 +7,7 @@ import { Providers } from '@/components/providers'
 export const metadata: Metadata = {
   title: "DROMIC-IS | Disaster Risk Reduction and Management Information System",
   description: "Comprehensive platform for managing disaster response, evacuation centers, and emergency operations across the Philippines.",
+  viewport: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no",
 };
 
 export default function RootLayout({
