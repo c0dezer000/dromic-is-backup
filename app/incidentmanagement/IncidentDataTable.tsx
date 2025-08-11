@@ -65,15 +65,41 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
         } else if (incident.region && typeof incident.region === 'object') {
           regionDisplay = 'name' in incident.region ? (incident.region as any).name : JSON.stringify(incident.region);
         }
+        // Placeholder for report generation
+        const handleGenerateReport = async () => {
+          try {
+            const res = await fetch('/api/incidents/generate-report', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                incidentId: incident.id,
+              }),
+            });
+            const result = await res.json();
+            if (result.webViewLink) {
+              window.open(result.webViewLink, '_blank');
+            } else {
+              alert(result.error || 'Failed to generate report');
+            }
+          } catch (err) {
+            alert('Error generating report');
+          }
+        };
         return (
-          <Card key={incident.id} className="border rounded-lg">
-            <CardHeader>
+          <Card key={incident.id} className="border rounded-lg mb-2">
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-xl font-semibold flex items-center gap-2">
                 {incidentName}
                 {incident.overall_status === 'Active' ? <AlertTriangle className="h-4 w-4 text-red-500" /> : null}
                 {incident.overall_status === 'Monitoring' ? <Clock className="h-4 w-4 text-yellow-500" /> : null}
                 {incident.overall_status === 'Resolved' ? <CheckCircle className="h-4 w-4 text-green-500" /> : null}
               </CardTitle>
+              <Button
+                className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                onClick={handleGenerateReport}
+              >
+                Generate Report
+              </Button>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-2">
