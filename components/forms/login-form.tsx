@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Eye, EyeOff, Mail, Lock, AlertCircle } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, AlertCircle, ArrowRight } from 'lucide-react'
 import { loginSchema, type LoginInput } from '@/lib/validations/auth'
 
 export function LoginForm() {
@@ -65,110 +65,172 @@ export function LoginForm() {
   }
 
   return (
-    <div className="w-full">
-      {/* Login Form */}
-      <Card className="border border-neutral-200 shadow-xl bg-white/95 backdrop-blur-sm">
-        <CardHeader className="text-center pb-4">
-          <CardTitle className="text-2xl font-bold text-neutral-900">Welcome Back</CardTitle>
-          <CardDescription className="text-neutral-600">Sign in to DROMIC-IS</CardDescription>
-        </CardHeader>
-        <CardContent className="p-6 pt-0">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-4 rounded-lg flex items-start gap-3">
-                  {error}
-                </div>
-              )}
-              
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormControl>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 h-4 w-4" />
-                        <Input 
-                          type="text" 
-                          placeholder="Email Address or Username"
-                          className="pl-10 h-12 border-neutral-300 focus:border-secondary-500 focus:ring-2 focus:ring-secondary-500/20 text-neutral-900 placeholder:text-neutral-500 transition-all"
-                          {...field} 
-                        />
-                      </div>
-                    </FormControl>
-                    <FormMessage className="text-xs" />
-                  </FormItem>
-                )}
-              />
-              
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormControl>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 h-4 w-4" />
-                        <Input 
-                          type={showPassword ? "text" : "password"}
-                          placeholder="Password"
-                          className="pl-10 pr-10 h-12 border-neutral-300 focus:border-secondary-500 focus:ring-2 focus:ring-secondary-500/20 text-neutral-900 placeholder:text-neutral-500 transition-all"
-                          {...field} 
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors"
-                        >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </FormControl>
-                    <FormMessage className="text-xs" />
-                  </FormItem>
-                )}
-              />
-              
-              {/* Remember Me & Forgot Password */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Checkbox 
-                    id="remember" 
-                    checked={rememberMe}
-                    onCheckedChange={(checked) => setRememberMe(checked === true)}
-                    className="border-neutral-300 data-[state=checked]:bg-secondary-500 data-[state=checked]:border-secondary-500"
-                  />
-                  <label htmlFor="remember" className="text-sm text-neutral-700 cursor-pointer">
-                    Remember me
-                  </label>
-                </div>
-                <Link href="/forgot-password" className="text-sm text-secondary-600 hover:text-secondary-700 font-medium hover:underline transition-colors">
-                  Forgot your password?
-                </Link>
+    <div className="w-full space-y-8">
+      {/* Header */}
+      <div className="text-center space-y-2 pt-2">
+        <h1 className="text-xl lg:text-2xl font-bold text-neutral-900">Welcome Back</h1>
+        <p className="text-sm lg:text-base text-neutral-600">Sign in to your DROMIC-IS account</p>
+      </div>
+      
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" role="form" aria-label="Login form">
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded-lg flex items-start gap-2" role="alert" aria-live="polite">
+                <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                <span>{error}</span>
               </div>
+            )}
               
-              <Button 
-                type="submit" 
-                className="w-full h-12 bg-secondary-500 hover:bg-secondary-600 text-white font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" 
-                disabled={isLoading}
+            {/* Email/Username */}
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem className="space-y-2">
+                  <FormLabel htmlFor="email" className="text-sm font-medium text-neutral-700">
+                    Email address or Username
+                  </FormLabel>
+                  <FormControl>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 h-5 w-5" />
+                      <Input 
+                        id="email"
+                        type="text" 
+                        placeholder="e.g. name@agency.gov.ph or user.name"
+                        className="pl-10 h-10 border-neutral-300 focus:border-secondary-500 focus:ring-2 focus:ring-secondary-700 focus:ring-opacity-20 text-neutral-900 placeholder:text-neutral-500 text-sm transition-all rounded-lg"
+                        autoComplete="username"
+                        aria-invalid={!!form.formState.errors.email}
+                        aria-describedby={form.formState.errors.email ? 'email-error' : undefined}
+                        {...field} 
+                      />
+                    </div>
+                  </FormControl>
+                  <FormMessage id="email-error" className="text-sm" />
+                </FormItem>
+              )}
+            />
+              
+            {/* Password */}
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem className="space-y-2">
+                  <FormLabel htmlFor="password" className="text-sm font-medium text-neutral-700">
+                    Password
+                  </FormLabel>
+                  <FormControl>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 h-5 w-5" />
+                      <Input 
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="Enter your password"
+                        className="pl-10 pr-10 h-10 border-neutral-300 focus:border-secondary-500 focus:ring-2 focus:ring-secondary-700 focus:ring-opacity-20 text-neutral-900 placeholder:text-neutral-500 text-sm transition-all rounded-lg"
+                        autoComplete="current-password"
+                        aria-invalid={!!form.formState.errors.password}
+                        aria-describedby={form.formState.errors.password ? 'password-error' : undefined}
+                        {...field} 
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                      </button>
+                    </div>
+                  </FormControl>
+                  <FormMessage id="password-error" className="text-sm" />
+                </FormItem>
+              )}
+            />
+              
+            {/* Remember Me & Forgot Password */}
+            <div className="flex items-center justify-between py-2">
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="remember" 
+                  checked={rememberMe}
+                  onCheckedChange={(checked) => setRememberMe(checked === true)}
+                  className="border-secondary-500 text-secondary-500 data-[state=checked]:bg-secondary-500 data-[state=checked]:border-secondary-500"
+                />
+                <label htmlFor="remember" className="text-sm text-neutral-700 cursor-pointer">
+                  Remember me
+                </label>
+              </div>
+              <Link href="/forgot-password" className="text-sm text-secondary-700 hover:text-secondary-500 font-medium hover:underline transition-colors duration-200">
+                Forgot password?
+              </Link>
+            </div>
+              
+            <Button 
+              type="submit"
+              disabled={isLoading}
+              className="w-full bg-secondary-500 text-white hover:bg-secondary-300 focus:ring-secondary-700 h-10 text-sm font-medium rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {isLoading ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  Sign In
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </Button>
+              
+            {/* Social Login Section */}
+            <div className="space-y-2 pt-0">
+              {/* Divider */}
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-neutral-300"></div>
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="px-3 bg-neutral-100 text-neutral-500 text-xs">Or continue with</span>
+                </div>
+              </div>
+                
+                {/* Social Login */}
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full bg-white text-neutral-700 border border-neutral-300 hover:bg-neutral-50 h-9 text-xs font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-1"
               >
-                {isLoading ? 'Signing in...' : 'Sign in'}
+                <svg className="w-3 h-3" viewBox="0 0 24 24">
+                  <path fill="currentColor" d="M12.24 10.285V14.4h6.806c-.275 1.765-2.056 5.174-6.806 5.174-4.095 0-7.438-3.4-7.438-7.6s3.343-7.6 7.438-7.6c2.33 0 3.89.998 4.785 1.856l3.254-3.138C18.189 1.186 15.479 0 12.24 0c-6.635 0-12 5.365-12 12s5.365 12 12 12c6.926 0 11.52-4.846 11.52-11.726 0-.788-.085-1.39-.189-1.989H12.24z"/>
+                </svg>
+                Continue with Google
               </Button>
               
               {/* Sign Up Link */}
-              <div className="text-center pt-4 border-t border-neutral-200">
-                <p className="text-sm text-neutral-600">
-                  Don't have an account?{' '}
-                  <Link href="/register" className="text-secondary-600 hover:text-secondary-700 font-medium hover:underline transition-colors">
-                    Create an account
-                  </Link>
+              <div className="text-center">
+                <p className="text-center text-xs text-neutral-600">
+                  Don't have an account? <Link href="/register" className="text-secondary-700 hover:text-secondary-500 font-medium hover:underline transition-colors duration-200 text-xs">Sign up here</Link>
                 </p>
               </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+              
+              {/* reCAPTCHA Notice */}
+              <div className="text-center">
+                <p className="text-xs text-neutral-500 leading-relaxed text-[10px]">
+                  This site is protected by reCAPTCHA and the Google{' '}
+                  <Link href="/privacy" className="text-secondary-700 hover:text-secondary-500 hover:underline transition-colors duration-200">
+                    Privacy Policy
+                  </Link>{' '}
+                  and{' '}
+                  <Link href="/terms" className="text-secondary-700 hover:text-secondary-500 hover:underline transition-colors duration-200">
+                    Terms of Service
+                  </Link>{' '}
+                  apply.
+                </p>
+              </div>
+            </div>
+          </form>
+        </Form>
     </div>
   )
 }

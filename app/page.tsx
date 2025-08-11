@@ -73,8 +73,8 @@ export default function Home() {
               <div className="hidden lg:flex flex-col items-end gap-2">
                 {/* Sign In Button */}
                 <Link href="/login">
-                  <Button variant="outline" className="border-[#1849a9] text-[#1849a9] hover:bg-[#1849a9] hover:text-white px-4 py-2 text-sm font-semibold rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-[#1849a9] focus:ring-offset-2 cursor-pointer">
-                    Sign In to DROMIC-IS
+                  <Button variant="outline" className="border-[#1849a9] text-[#1849a9] hover:bg-[#1849a9] hover:text-white px-5 py-2 text-sm font-medium rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-[#1849a9] focus:ring-offset-2 cursor-pointer">
+                    Login
                   </Button>
                 </Link>
                 
