@@ -56,7 +56,7 @@ export function BrandingPanel() {
         <div className="hidden lg:block space-y-3 xl:space-y-4">
           <h3 className="text-xs lg:text-sm xl:text-base font-semibold flex items-center gap-1 lg:gap-2">
               <AlertCircle className="h-3 w-3 lg:h-4 lg:w-4" />
-              Important Updates
+              Important Notice
             </h3>
           
           <div className="space-y-2 lg:space-y-3">
