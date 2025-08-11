@@ -4,7 +4,13 @@
 
 **Disaster Response Operations Monitoring and Information Center Integrated System**
 
-A modern web-based application designed to streamline and manage disaster response efforts, helping track incidents, manage evacuation centers, and monitor assistance distribution to provide real-time information for timely and effective humanitarian aid.
+A comprehensive, modern web-based disaster response management platform built with Next.js 15, TypeScript, and PostgreSQL. The system enables seamless coordination between Local Government Units (LGUs), Field Officers (FOs), and Central Office (CO) teams through real-time data collection, validation workflows, and hierarchical reporting capabilities.
+
+[![Next.js](https://img.shields.io/badge/Next.js-15.4.4-black?style=flat-square&logo=next.js)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Latest-blue?style=flat-square&logo=postgresql)](https://www.postgresql.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=flat-square&logo=prisma)](https://www.prisma.io/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS-38B2AC?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
 
 ## Table of Contents
 
