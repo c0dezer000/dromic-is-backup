@@ -1,8 +1,37 @@
 import { z } from 'zod'
 
 export const loginSchema = z.object({
-  email: z.string().min(1, 'Email or username is required'),
-  password: z.string().min(1, 'Password is required'),
+  email: z
+    .string()
+    .min(1, 'Email or username is required')
+    .refine(
+      (value) => {
+        // Check if it's a valid email or username (alphanumeric + underscore/dot)
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+        const usernameRegex = /^[a-zA-Z0-9._]{3,30}$/
+        return emailRegex.test(value) || usernameRegex.test(value)
+      },
+      {
+        message: 'Please enter a valid email address or username (3-30 characters, letters, numbers, dots, and underscores only)'
+      }
+    ),
+  password: z
+    .string()
+    .min(1, 'Password is required')
+    .min(8, 'Password must be at least 8 characters long')
+    .max(128, 'Password must not exceed 128 characters')
+    .refine(
+      (password) => {
+        // Check for at least one uppercase, one lowercase, one number
+        const hasUppercase = /[A-Z]/.test(password)
+        const hasLowercase = /[a-z]/.test(password)
+        const hasNumber = /\d/.test(password)
+        return hasUppercase && hasLowercase && hasNumber
+      },
+      {
+        message: 'Password must contain at least one uppercase letter, one lowercase letter, and one number'
+      }
+    ),
 })
 
 export const registerSchema = z.object({
