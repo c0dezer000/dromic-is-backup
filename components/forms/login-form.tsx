@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox'
 import { Eye, EyeOff, Mail, Lock, AlertCircle, ArrowRight } from 'lucide-react'
 import { loginSchema, type LoginInput } from '@/lib/validations/auth'
+import { toast } from 'sonner'
 
 export function LoginForm() {
   const [isLoading, setIsLoading] = useState(false)
@@ -29,7 +30,7 @@ export function LoginForm() {
     },
   })
 
-  async function onSubmit(data: LoginInput) {
+  async function onSubmitValid(data: LoginInput) {
     // Prevent double submission
     if (isLoading) return
     
@@ -46,12 +47,16 @@ export function LoginForm() {
       if (result?.error) {
         if (result.error === 'CredentialsSignin') {
           setError('Invalid email/username or password. Please check your credentials and try again.')
+          toast.error('Invalid email/username or password. Please check your credentials and try again.')
         } else if (result.error === 'AccessDenied') {
           setError('Access denied. Your account may be suspended or require verification.')
+          toast.error('Access denied. Your account may be suspended or require verification.')
         } else {
           setError('Authentication failed. Please try again.')
+          toast.error('Authentication failed. Please try again.')
         }
       } else {
+        toast.success('Signed in successfully. Redirecting...')
         // Add a small delay to show success state
         await new Promise(resolve => setTimeout(resolve, 500))
         router.push('/dashboard')
@@ -59,8 +64,18 @@ export function LoginForm() {
     } catch (error) {
       console.error('Login error:', error)
       setError('Network error. Please check your connection and try again.')
+      toast.error('Network error. Please check your connection and try again.')
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  function onSubmitInvalid(errors: any) {
+    const firstError = Object.values(errors)[0] as any
+    if (firstError?.message) {
+      toast.error(firstError.message)
+    } else {
+      toast.error('Please correct the highlighted fields and try again.')
     }
   }
 
@@ -73,20 +88,15 @@ export function LoginForm() {
       </div>
       
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" role="form" aria-label="Login form">
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded-lg flex items-start gap-2" role="alert" aria-live="polite">
-                <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-              
+        <form onSubmit={form.handleSubmit(onSubmitValid, onSubmitInvalid)} className="space-y-4" role="form" aria-label="Login form">
+            {/* Inline alert removed in favor of toast notifications */}
+            
             {/* Email/Username */}
             <FormField
               control={form.control}
               name="email"
               render={({ field }) => (
-                <FormItem className="space-y-2">
+                <FormItem>
                   <FormLabel htmlFor="email" className="text-sm font-medium text-neutral-700">
                     Email address or Username
                   </FormLabel>
@@ -105,9 +115,10 @@ export function LoginForm() {
                       />
                     </div>
                   </FormControl>
-                  <FormMessage id="email-error" className="text-sm" />
+                  <FormMessage id="email-error" className="sr-only" />
                 </FormItem>
-              )}
+              )
+            }
             />
               
             {/* Password */}
@@ -115,7 +126,7 @@ export function LoginForm() {
               control={form.control}
               name="password"
               render={({ field }) => (
-                <FormItem className="space-y-2">
+                <FormItem>
                   <FormLabel htmlFor="password" className="text-sm font-medium text-neutral-700">
                     Password
                   </FormLabel>
@@ -142,9 +153,10 @@ export function LoginForm() {
                       </button>
                     </div>
                   </FormControl>
-                  <FormMessage id="password-error" className="text-sm" />
+                  <FormMessage id="password-error" className="sr-only" />
                 </FormItem>
-              )}
+              )
+            }
             />
               
             {/* Remember Me & Forgot Password */}

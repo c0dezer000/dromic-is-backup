@@ -18,9 +18,9 @@ interface TwoColumnAuthPanelProps {
 
 export function TwoColumnAuth({ children, className }: TwoColumnAuthProps) {
   return (
-    <div className={cn("h-screen bg-neutral-100 overflow-hidden", className)}>
-      <main 
-        className="grid grid-cols-1 md:grid-cols-[40%_60%] h-screen overflow-hidden"
+    <div className={cn('min-h-screen bg-neutral-100 overflow-hidden', className)}>
+      <main
+        className="grid grid-cols-1 lg:grid-cols-[40%_60%] min-h-screen"
         role="main"
         aria-label="Authentication page"
       >
@@ -32,25 +32,23 @@ export function TwoColumnAuth({ children, className }: TwoColumnAuthProps) {
 
 export function TwoColumnAuthForm({ children, className }: TwoColumnAuthFormProps) {
   return (
-    <section 
+    <section
       className={cn(
-        "flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-neutral-50 order-2 md:order-1",
+        'flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-neutral-50 order-2 lg:order-1 min-h-screen lg:min-h-0',
         className
       )}
       aria-label="Login form section"
     >
-      <div className="w-full max-w-[380px] space-y-4">
-        {children}
-      </div>
+      <div className="w-full max-w-[400px] mx-auto space-y-6">{children}</div>
     </section>
   )
 }
 
 export function TwoColumnAuthPanel({ children, className }: TwoColumnAuthPanelProps) {
   return (
-    <aside 
+    <aside
       className={cn(
-        "hidden md:block bg-primary text-white overflow-y-auto max-h-screen order-1 md:order-2",
+        'hidden lg:flex bg-primary text-white overflow-y-auto order-1 lg:order-2 min-h-48 lg:min-h-screen flex-col',
         className
       )}
       aria-label="Branding and information panel"

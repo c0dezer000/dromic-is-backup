@@ -74,7 +74,7 @@ export default function Home() {
                 {/* Sign In Button */}
                 <Link href="/login">
                   <Button variant="outline" className="border-[#1849a9] text-[#1849a9] hover:bg-[#1849a9] hover:text-white px-5 py-2 text-sm font-medium rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-[#1849a9] focus:ring-offset-2 cursor-pointer">
-                    Login
+                    Sign in to DROMIC IS
                   </Button>
                 </Link>
                 
