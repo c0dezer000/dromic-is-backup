@@ -1,0 +1,640 @@
+{
+  "Adams": { "lat": 18.4500, "lng": 120.8833 },
+  "Bacarra": { "lat": 18.2500, "lng": 120.6167 },
+  "Badoc": { "lat": 17.9167, "lng": 120.4833 },
+  "Bangui": { "lat": 18.5333, "lng": 120.7833 },
+  "City of Batac": { "lat": 18.0556, "lng": 120.5647 },
+  "Burgos": { "lat": 18.5167, "lng": 120.6500 },
+  "Carasi": { "lat": 18.2333, "lng": 120.8833 },
+  "Currimao": { "lat": 17.9833, "lng": 120.4500 },
+  "Dingras": { "lat": 18.1000, "lng": 120.7500 },
+  "Dumalneg": { "lat": 18.5333, "lng": 120.7167 },
+  "Banna": { "lat": 18.0667, "lng": 120.7167 },
+  "City of Laoag": { "lat": 18.2000, "lng": 120.6000 },
+  "Marcos": { "lat": 18.0500, "lng": 120.7500 },
+  "Nueva Era": { "lat": 18.1000, "lng": 120.7500 },
+  "Pagudpud": { "lat": 18.5667, "lng": 120.7833 },
+  "Paoay": { "lat": 18.0667, "lng": 120.5167 },
+  "Pasuquin": { "lat": 18.2667, "lng": 120.6167 },
+  "Piddig": { "lat": 18.1167, "lng": 120.7500 },
+  "Pinili": { "lat": 17.9500, "lng": 120.5167 },
+  "San Nicolas": { "lat": 18.1667, "lng": 120.6000 },
+  "Sarrat": { "lat": 18.1000, "lng": 120.6500 },
+  "Solsona": { "lat": 18.0667, "lng": 120.7833 },
+  "Vintar": { "lat": 18.3500, "lng": 120.6500 },
+  "Alilem": { "lat": 16.9833, "lng": 120.6167 },
+  "Banayoyo": { "lat": 17.1833, "lng": 120.5167 },
+  "Bantay": { "lat": 17.5833, "lng": 120.3833 },
+  "Burgos": { "lat": 17.2167, "lng": 120.5167 },
+  "Cabugao": { "lat": 17.7833, "lng": 120.4500 },
+  "City of Candon": { "lat": 17.2000, "lng": 120.4500 },
+  "Caoayan": { "lat": 17.5667, "lng": 120.3833 },
+  "Cervantes": { "lat": 16.9833, "lng": 120.6167 },
+  "Galimuyod": { "lat": 17.1833, "lng": 120.5167 },
+  "Gregorio del Pilar": { "lat": 17.0833, "lng": 120.5167 },
+  "Lidlidda": { "lat": 17.1833, "lng": 120.5167 },
+  "Magsingal": { "lat": 17.6833, "lng": 120.4500 },
+  "Nagbukel": { "lat": 17.0833, "lng": 120.5167 },
+  "Narvacan": { "lat": 17.4167, "lng": 120.4500 },
+  "Quirino": { "lat": 17.2333, "lng": 120.5167 },
+  "Salcedo": { "lat": 17.1833, "lng": 120.5167 },
+  "San Emilio": { "lat": 17.0833, "lng": 120.5167 },
+  "San Esteban": { "lat": 17.3333, "lng": 120.4500 },
+  "San Ildefonso": { "lat": 17.0833, "lng": 120.5167 },
+  "San Juan": { "lat": 17.6833, "lng": 120.4500 },
+  "San Vicente": { "lat": 17.5667, "lng": 120.3833 },
+  "Santa": { "lat": 17.3667, "lng": 120.4500 },
+  "Santa Catalina": { "lat": 17.5667, "lng": 120.3833 },
+  "Santa Cruz": { "lat": 17.1167, "lng": 120.5167 },
+  "Santa Lucia": { "lat": 17.2167, "lng": 120.5167 },
+  "Santa Maria": { "lat": 17.3667, "lng": 120.4500 },
+  "Santiago": { "lat": 17.3333, "lng": 120.4500 },
+  "Santo Domingo": { "lat": 17.6833, "lng": 120.4500 },
+  "Sigay": { "lat": 17.0833, "lng": 120.5167 },
+  "Sinait": { "lat": 17.8667, "lng": 120.4500 },
+  "Sugpon": { "lat": 16.9833, "lng": 120.6167 },
+  "Suyo": { "lat": 17.0833, "lng": 120.5167 },
+  "Tagudin": { "lat": 16.9833, "lng": 120.4500 },
+  "City of Vigan": { "lat": 17.5747, "lng": 120.3869 },
+  "Agoo": { "lat": 16.3167, "lng": 120.3833 },
+  "Aringay": { "lat": 16.4000, "lng": 120.3667 },
+  "Bacnotan": { "lat": 16.7167, "lng": 120.3833 },
+  "Bagulin": { "lat": 16.6167, "lng": 120.4500 },
+  "Balaoan": { "lat": 16.8167, "lng": 120.3833 },
+  "Bangar": { "lat": 16.9000, "lng": 120.3833 },
+  "Bauang": { "lat": 16.5333, "lng": 120.3833 },
+  "Burgos": { "lat": 16.6167, "lng": 120.4500 },
+  "Caba": { "lat": 16.4333, "lng": 120.3667 },
+  "Luna": { "lat": 16.8333, "lng": 120.3833 },
+  "Naguilian": { "lat": 16.5333, "lng": 120.4167 },
+  "Pugo": { "lat": 16.4167, "lng": 120.4500 },
+  "Rosario": { "lat": 16.2333, "lng": 120.3833 },
+  "City of San Fernando": { "lat": 16.6167, "lng": 120.3167 },
+  "San Gabriel": { "lat": 16.7167, "lng": 120.4500 },
+  "San Juan": { "lat": 16.6833, "lng": 120.3833 },
+  "Santo Tomas": { "lat": 16.2667, "lng": 120.3833 },
+  "Santol": { "lat": 16.6667, "lng": 120.4500 },
+  "Sudipen": { "lat": 16.8833, "lng": 120.3833 },
+  "Tubao": { "lat": 16.3667, "lng": 120.4500 },
+  "Agno": { "lat": 16.1333, "lng": 120.0167 },
+  "Aguilar": { "lat": 15.9667, "lng": 120.2000 },
+  "City of Alaminos": { "lat": 16.1556, "lng": 119.9806 },
+  "Alcala": { "lat": 15.8500, "lng": 120.5167 },
+  "Anda": { "lat": 16.2833, "lng": 119.9500 },
+  "Asingan": { "lat": 16.0000, "lng": 120.6667 },
+  "Balungao": { "lat": 15.9667, "lng": 120.7667 },
+  "Bani": { "lat": 16.2000, "lng": 119.8500 },
+  "Basista": { "lat": 15.8833, "lng": 120.4000 },
+  "Bautista": { "lat": 15.7500, "lng": 120.4500 },
+  "Bayambang": { "lat": 15.8167, "lng": 120.4500 },
+  "Binalonan": { "lat": 16.0500, "lng": 120.6000 },
+  "Binmaley": { "lat": 16.0333, "lng": 120.2667 },
+  "Bolinao": { "lat": 16.3333, "lng": 119.9000 },
+  "Bugallon": { "lat": 15.9500, "lng": 120.2333 },
+  "Burgos": { "lat": 16.1833, "lng": 119.9667 },
+  "Calasiao": { "lat": 16.0167, "lng": 120.3667 },
+  "City of Dagupan": { "lat": 16.0431, "lng": 120.3331 },
+  "Dasol": { "lat": 16.0667, "lng": 119.8833 },
+  "Infanta": { "lat": 15.9167, "lng": 120.0833 },
+  "Labrador": { "lat": 16.0333, "lng": 120.1667 },
+  "Lingayen": { "lat": 16.0167, "lng": 120.2333 },
+  "Mabini": { "lat": 15.9833, "lng": 120.0667 },
+  "Malasiqui": { "lat": 15.9167, "lng": 120.4167 },
+  "Manaoag": { "lat": 16.0333, "lng": 120.4833 },
+  "Mangaldan": { "lat": 16.0667, "lng": 120.4000 },
+  "Mangatarem": { "lat": 15.8000, "lng": 120.3000 },
+  "Mapandan": { "lat": 16.0333, "lng": 120.4167 },
+  "Natividad": { "lat": 16.0167, "lng": 120.7667 },
+  "Pozorrubio": { "lat": 16.1167, "lng": 120.5333 },
+  "Rosales": { "lat": 15.8833, "lng": 120.6333 },
+  "City of San Carlos": { "lat": 15.9300, "lng": 120.3483 },
+  "San Fabian": { "lat": 16.1333, "lng": 120.4000 },
+  "San Jacinto": { "lat": 16.1000, "lng": 120.4167 },
+  "San Manuel": { "lat": 16.0833, "lng": 120.6167 },
+  "San Nicolas": { "lat": 16.0667, "lng": 120.7667 },
+  "San Quintin": { "lat": 16.0333, "lng": 120.8167 },
+  "Santa Barbara": { "lat": 15.9833, "lng": 120.4167 },
+  "Santa Maria": { "lat": 15.9667, "lng": 120.5833 },
+  "Santo Tomas": { "lat": 15.8833, "lng": 120.5000 },
+  "Sison": { "lat": 16.1500, "lng": 120.5333 },
+  "Sual": { "lat": 16.0667, "lng": 120.1000 },
+  "Tayug": { "lat": 16.0333, "lng": 120.7500 },
+  "Umingan": { "lat": 15.9667, "lng": 120.8000 },
+  "Urbiztondo": { "lat": 15.8667, "lng": 120.3667 },
+  "City of Urdaneta": { "lat": 15.9761, "lng": 120.5711 },
+  "Villasis": { "lat": 15.9000, "lng": 120.5833 },
+  "Laoac": { "lat": 16.0333, "lng": 120.5500 },
+  "Basco ": { "lat": 20.4487, "lng": 121.9702 },
+  "Itbayat": { "lat": 20.7833, "lng": 121.8500 },
+  "Ivana": { "lat": 20.3667, "lng": 121.9500 },
+  "Mahatao": { "lat": 20.4333, "lng": 122.0000 },
+  "Sabtang": { "lat": 20.3333, "lng": 121.8500 },
+  "Uyugan": { "lat": 20.3333, "lng": 121.9333 },
+  "Abulug": { "lat": 18.3333, "lng": 121.4833 },
+  "Alcala": { "lat": 18.1167, "lng": 121.6167 },
+  "Allacapan": { "lat": 18.2167, "lng": 121.5833 },
+  "Amulung": { "lat": 17.8333, "lng": 121.6833 },
+  "Aparri": { "lat": 18.3667, "lng": 121.6333 },
+  "Baggao": { "lat": 17.9333, "lng": 121.7500 },
+  "Ballesteros": { "lat": 18.2500, "lng": 121.4667 },
+  "Buguey": { "lat": 18.2833, "lng": 121.5500 },
+  "Calayan": { "lat": 19.5500, "lng": 121.4833 },
+  "Camalaniugan": { "lat": 18.1667, "lng": 121.4167 },
+  "Claveria": { "lat": 18.5833, "lng": 121.0833 },
+  "Enrile": { "lat": 17.4167, "lng": 121.6667 },
+  "Gattaran": { "lat": 18.0000, "lng": 121.5333 },
+  "Gonzaga": { "lat": 18.4000, "lng": 122.1000 },
+  "Iguig": { "lat": 17.8833, "lng": 121.7167 },
+  "Lal-Lo": { "lat": 18.2000, "lng": 121.6667 },
+  "Lasam": { "lat": 17.7167, "lng": 121.5667 },
+  "Pamplona": { "lat": 18.4833, "lng": 121.4833 },
+  "Peñablanca": { "lat": 17.5833, "lng": 121.8833 },
+  "Piat": { "lat": 17.6833, "lng": 121.4167 },
+  "Rizal": { "lat": 18.1167, "lng": 121.3833 },
+  "Sanchez-Mira": { "lat": 18.5000, "lng": 121.3833 },
+  "Santa Ana": { "lat": 18.4667, "lng": 122.1333 },
+  "Santa Praxedes": { "lat": 18.4500, "lng": 121.1833 },
+  "Santa Teresita": { "lat": 18.2667, "lng": 121.4667 },
+  "Santo Niño": { "lat": 17.9167, "lng": 121.6167 },
+  "Solana": { "lat": 17.6667, "lng": 121.6833 },
+  "Tuao": { "lat": 17.6500, "lng": 121.4833 },
+  "Tuguegarao City ": { "lat": 17.6128, "lng": 121.7258 },
+  "Alicia": { "lat": 16.7833, "lng": 121.6833 },
+  "Angadanan": { "lat": 16.6833, "lng": 121.6167 },
+  "Aurora": { "lat": 17.0500, "lng": 121.6667 },
+  "Benito Soliven": { "lat": 16.7500, "lng": 121.8833 },
+  "Burgos": { "lat": 16.5833, "lng": 121.6833 },
+  "Cabagan": { "lat": 17.2667, "lng": 121.7667 },
+  "Cabatuan": { "lat": 16.7333, "lng": 121.7833 },
+  "City of Cauayan": { "lat": 16.9319, "lng": 121.8036 },
+  "Cordon": { "lat": 16.5000, "lng": 121.5333 },
+  "Dinapigue": { "lat": 17.1833, "lng": 122.2833 },
+  "Divilacan": { "lat": 17.2500, "lng": 122.1333 },
+  "Echague": { "lat": 16.6667, "lng": 121.6000 },
+  "Gamu": { "lat": 17.0333, "lng": 121.6167 },
+  "City of Ilagan ": { "lat": 17.1333, "lng": 121.8667 },
+  "Jones": { "lat": 16.4667, "lng": 121.6833 },
+  "Luna": { "lat": 16.8667, "lng": 121.6667 },
+  "Maconacon": { "lat": 17.4000, "lng": 122.2000 },
+  "Delfin Albano": { "lat": 17.1500, "lng": 121.6500 },
+  "Mallig": { "lat": 16.8333, "lng": 121.5333 },
+  "Naguilian": { "lat": 16.8333, "lng": 121.4167 },
+  "Palanan": { "lat": 17.0000, "lng": 122.4167 },
+  "Quezon": { "lat": 16.5333, "lng": 121.5333 },
+  "Quirino": { "lat": 16.3333, "lng": 121.5000 },
+  "Ramon": { "lat": 16.8833, "lng": 121.5333 },
+  "Reina Mercedes": { "lat": 16.9833, "lng": 121.6500 },
+  "Roxas": { "lat": 17.2000, "lng": 121.5667 },
+  "San Agustin": { "lat": 16.7333, "lng": 121.7167 },
+  "San Guillermo": { "lat": 16.7167, "lng": 121.7500 },
+  "San Isidro": { "lat": 16.8333, "lng": 121.7167 },
+  "San Manuel": { "lat": 16.9667, "lng": 121.6500 },
+  "San Mariano": { "lat": 17.0833, "lng": 122.0500 },
+  "San Mateo": { "lat": 16.8500, "lng": 121.5667 },
+  "San Pablo": { "lat": 17.3333, "lng": 121.7167 },
+  "Santa Maria": { "lat": 16.8833, "lng": 121.5833 },
+  "City of Santiago": { "lat": 16.6833, "lng": 121.5500 },
+  "Santo Tomas": { "lat": 17.1500, "lng": 121.7500 },
+  "Tumauini": { "lat": 17.2833, "lng": 121.9000 },
+  "Ambaguio": { "lat": 16.4000, "lng": 120.8667 },
+  "Aritao": { "lat": 16.2667, "lng": 120.9667 },
+  "Bagabag": { "lat": 16.5833, "lng": 121.3333 },
+  "Bambang": { "lat": 16.4333, "lng": 121.1500 },
+  "Bayombong ": { "lat": 16.4833, "lng": 121.1500 },
+  "Diadi": { "lat": 16.5500, "lng": 121.3833 },
+  "Dupax del Norte": { "lat": 16.1667, "lng": 121.1333 },
+  "Dupax del Sur": { "lat": 16.1333, "lng": 121.1167 },
+  "Kasibu": { "lat": 16.3833, "lng": 121.2833 },
+  "Kayapa": { "lat": 16.1000, "lng": 120.7833 },
+  "Quezon": { "lat": 16.3333, "lng": 121.2500 },
+  "Santa Fe": { "lat": 16.2167, "lng": 120.9333 },
+  "Solano": { "lat": 16.5167, "lng": 121.1833 },
+  "Villaverde": { "lat": 16.2333, "lng": 121.0333 },
+  "Alfonso Castaneda": { "lat": 16.1333, "lng": 121.4167 },
+  "Aglipay": { "lat": 16.4833, "lng": 121.6167 },
+  "Cabarroguis ": { "lat": 16.4833, "lng": 121.5333 },
+  "Diffun": { "lat": 16.3833, "lng": 121.4833 },
+  "Maddela": { "lat": 16.2833, "lng": 121.6333 },
+  "Saguday": { "lat": 16.4167, "lng": 121.5667 },
+  "Nagtipunan": { "lat": 16.2167, "lng": 121.5167 },
+  "Abucay": { "lat": 14.7333, "lng": 120.5333 },
+  "Bagac": { "lat": 14.6000, "lng": 120.3833 },
+  "City of Balanga ": { "lat": 14.7072, "lng": 120.5481 },
+  "Dinalupihan": { "lat": 14.8667, "lng": 120.4667 },
+  "Hermosa": { "lat": 14.8333, "lng": 120.5167 },
+  "Limay": { "lat": 14.5667, "lng": 120.5833 },
+  "Mariveles": { "lat": 14.4500, "lng": 120.4667 },
+  "Morong": { "lat": 14.6667, "lng": 120.2667 },
+  "Orani": { "lat": 14.8000, "lng": 120.5500 },
+  "Orion": { "lat": 14.6000, "lng": 120.5667 },
+  "Pilar": { "lat": 14.6667, "lng": 120.5500 },
+  "Samal": { "lat": 14.7667, "lng": 120.5500 },
+  "Angat": { "lat": 14.9333, "lng": 121.0000 },
+  "Balagtas": { "lat": 14.8167, "lng": 120.9167 },
+  "City of Baliwag": { "lat": 14.9583, "lng": 120.9000 },
+  "Bocaue": { "lat": 14.8000, "lng": 120.9500 },
+  "Bulacan": { "lat": 14.7833, "lng": 120.8667 },
+  "Bustos": { "lat": 14.9500, "lng": 120.9333 },
+  "Calumpit": { "lat": 14.9167, "lng": 120.7667 },
+  "Guiguinto": { "lat": 14.8333, "lng": 120.8500 },
+  "Hagonoy": { "lat": 14.8333, "lng": 120.7500 },
+  "City of Malolos ": { "lat": 14.8431, "lng": 120.8111 },
+  "Marilao": { "lat": 14.7667, "lng": 120.9500 },
+  "City of Meycauayan": { "lat": 14.7333, "lng": 120.9500 },
+  "Norzagaray": { "lat": 14.9000, "lng": 121.0833 },
+  "Obando": { "lat": 14.7167, "lng": 120.9333 },
+  "Pandi": { "lat": 14.8667, "lng": 120.9667 },
+  "Paombong": { "lat": 14.7833, "lng": 120.7667 },
+  "Plaridel": { "lat": 14.8833, "lng": 120.8500 },
+  "Pulilan": { "lat": 14.9000, "lng": 120.8500 },
+  "San Ildefonso": { "lat": 15.0333, "lng": 120.9667 },
+  "City of San Jose Del Monte": { "lat": 14.8167, "lng": 121.0500 },
+  "San Miguel": { "lat": 15.1833, "lng": 121.0000 },
+  "San Rafael": { "lat": 14.9500, "lng": 120.9500 },
+  "Santa Maria": { "lat": 14.8167, "lng": 120.9667 },
+  "Doña Remedios Trinidad": { "lat": 15.1500, "lng": 121.2000 },
+  "Aliaga": { "lat": 15.5500, "lng": 120.8667 },
+  "Bongabon": { "lat": 15.6833, "lng": 121.1667 },
+  "City of Cabanatuan": { "lat": 15.4833, "lng": 120.9667 },
+  "Cabiao": { "lat": 15.2833, "lng": 120.7833 },
+  "Carranglan": { "lat": 15.9500, "lng": 120.9833 },
+  "Cuyapo": { "lat": 15.7833, "lng": 120.6833 },
+  "Gabaldon": { "lat": 15.5833, "lng": 121.3333 },
+  "City of Gapan": { "lat": 15.3000, "lng": 120.9500 },
+  "General Mamerto Natividad": { "lat": 15.5833, "lng": 121.1333 },
+  "General Tinio": { "lat": 15.3333, "lng": 121.0833 },
+  "Guimba": { "lat": 15.6500, "lng": 120.7500 },
+  "Jaen": { "lat": 15.3167, "lng": 120.8833 },
+  "Laur": { "lat": 15.5333, "lng": 121.2167 },
+  "Licab": { "lat": 15.5167, "lng": 120.6833 },
+  "Llanera": { "lat": 15.6833, "lng": 120.9333 },
+  "Lupao": { "lat": 15.8667, "lng": 120.8833 },
+  "Science City of Muñoz": { "lat": 15.7333, "lng": 120.9333 },
+  "Nampicuan": { "lat": 15.7667, "lng": 120.6667 },
+  "City of Palayan ": { "lat": 15.5000, "lng": 121.1667 },
+  "Pantabangan": { "lat": 15.8167, "lng": 121.2833 },
+  "Peñaranda": { "lat": 15.3333, "lng": 120.9167 },
+  "Quezon": { "lat": 15.6167, "lng": 121.0333 },
+  "Rizal": { "lat": 15.7167, "lng": 121.0500 },
+  "San Antonio": { "lat": 15.3667, "lng": 120.8667 },
+  "San Isidro": { "lat": 15.3000, "lng": 120.9167 },
+  "San Jose City": { "lat": 15.7833, "lng": 120.9667 },
+  "San Leonardo": { "lat": 15.3833, "lng": 120.9167 },
+  "Santa Rosa": { "lat": 15.4667, "lng": 120.8167 },
+  "Santo Domingo": { "lat": 15.4667, "lng": 120.7833 },
+  "Talavera": { "lat": 15.6167, "lng": 120.8333 },
+  "Talugtug": { "lat": 15.8333, "lng": 120.7167 },
+  "Zaragoza": { "lat": 15.4500, "lng": 120.7667 },
+  "City of Angeles": { "lat": 15.1500, "lng": 120.5833 },
+  "Apalit": { "lat": 14.9500, "lng": 120.7500 },
+  "Arayat": { "lat": 15.1833, "lng": 120.7500 },
+  "Bacolor": { "lat": 15.0167, "lng": 120.6500 },
+  "Candaba": { "lat": 15.1000, "lng": 120.8333 },
+  "Floridablanca": { "lat": 14.9500, "lng": 120.4833 },
+  "Guagua": { "lat": 14.9667, "lng": 120.6333 },
+  "Lubao": { "lat": 14.9167, "lng": 120.6000 },
+  "Mabalacat City": { "lat": 15.2167, "lng": 120.5833 },
+  "Macabebe": { "lat": 14.8833, "lng": 120.7333 },
+  "Magalang": { "lat": 15.2000, "lng": 120.6833 },
+  "Masantol": { "lat": 14.8667, "lng": 120.7167 },
+  "Mexico": { "lat": 15.0667, "lng": 120.7000 },
+  "Minalin": { "lat": 14.9500, "lng": 120.7000 },
+  "Porac": { "lat": 15.0667, "lng": 120.5500 },
+  "City of San Fernando ": { "lat": 15.0333, "lng": 120.6833 },
+  "San Luis": { "lat": 14.9667, "lng": 120.7833 },
+  "San Simon": { "lat": 14.9500, "lng": 120.7000 },
+  "Santa Ana": { "lat": 15.0500, "lng": 120.7833 },
+  "Santa Rita": { "lat": 15.0000, "lng": 120.6167 },
+  "Sto. Tomas": { "lat": 15.0333, "lng": 120.7167 },
+  "Sasmuan": { "lat": 14.9167, "lng": 120.6667 },
+  "Anao": { "lat": 15.6833, "lng": 120.5833 },
+  "Bamban": { "lat": 15.2833, "lng": 120.5667 },
+  "Camiling": { "lat": 15.6833, "lng": 120.4167 },
+  "Capas": { "lat": 15.3333, "lng": 120.5833 },
+  "Concepcion": { "lat": 15.3000, "lng": 120.6500 },
+  "Gerona": { "lat": 15.6333, "lng": 120.6000 },
+  "La Paz": { "lat": 15.4167, "lng": 120.7500 },
+  "Mayantoc": { "lat": 15.6667, "lng": 120.2833 },
+  "Moncada": { "lat": 15.7667, "lng": 120.5500 },
+  "Paniqui": { "lat": 15.6667, "lng": 120.5667 },
+  "Pura": { "lat": 15.7000, "lng": 120.6833 },
+  "Ramos": { "lat": 15.6500, "lng": 120.6667 },
+  "San Clemente": { "lat": 15.6833, "lng": 120.3833 },
+  "San Manuel": { "lat": 15.7833, "lng": 120.5500 },
+  "Santa Ignacia": { "lat": 15.6000, "lng": 120.4333 },
+  "City of Tarlac ": { "lat": 15.4833, "lng": 120.5833 },
+  "Victoria": { "lat": 15.6167, "lng": 120.6167 },
+  "San Jose": { "lat": 15.4667, "lng": 120.4833 },
+  "Botolan": { "lat": 15.3000, "lng": 120.1333 },
+  "Cabangan": { "lat": 15.1667, "lng": 120.0500 },
+  "Candelaria": { "lat": 15.4000, "lng": 120.1833 },
+  "Castillejos": { "lat": 14.8833, "lng": 120.2333 },
+  "Iba ": { "lat": 15.3167, "lng": 119.9833 },
+  "Masinloc": { "lat": 15.5333, "lng": 120.0500 },
+  "City of Olongapo": { "lat": 14.8333, "lng": 120.2833 },
+  "Palauig": { "lat": 15.4333, "lng": 119.9500 },
+  "San Antonio": { "lat": 15.1833, "lng": 120.0833 },
+  "San Felipe": { "lat": 15.1000, "lng": 120.1333 },
+  "San Marcelino": { "lat": 15.0667, "lng": 120.1667 },
+  "San Narciso": { "lat": 15.1333, "lng": 120.1000 },
+  "Santa Cruz": { "lat": 15.2333, "lng": 119.9167 },
+  "Subic": { "lat": 14.8167, "lng": 120.2500 },
+  "Baler ": { "lat": 15.7583, "lng": 121.5611 },
+  "Casiguran": { "lat": 16.2667, "lng": 122.1000 },
+  "Dilasag": { "lat": 16.4667, "lng": 122.1333 },
+  "Dinalungan": { "lat": 16.1667, "lng": 121.8833 },
+  "Dingalan": { "lat": 15.3833, "lng": 121.4167 },
+  "Dipaculao": { "lat": 15.7833, "lng": 121.5833 },
+  "Maria Aurora": { "lat": 15.7667, "lng": 121.4667 },
+  "San Luis": { "lat": 15.7333, "lng": 121.4500 },
+  "Agoncillo": { "lat": 13.9167, "lng": 120.9333 },
+  "Alitagtag": { "lat": 13.8333, "lng": 121.0000 },
+  "Balayan": { "lat": 13.9333, "lng": 120.7333 },
+  "Balete": { "lat": 14.0500, "lng": 121.1167 },
+  "Batangas City ": { "lat": 13.7583, "lng": 121.0583 },
+  "Bauan": { "lat": 13.7833, "lng": 121.0000 },
+  "City of Calaca": { "lat": 13.9500, "lng": 120.8167 },
+  "Calatagan": { "lat": 13.8500, "lng": 120.6167 },
+  "Cuenca": { "lat": 13.9000, "lng": 121.1667 },
+  "Ibaan": { "lat": 13.7833, "lng": 121.1333 },
+  "Laurel": { "lat": 14.0833, "lng": 120.9167 },
+  "Lemery": { "lat": 13.8833, "lng": 120.9000 },
+  "Lian": { "lat": 14.0667, "lng": 120.7000 },
+  "City of Lipa": { "lat": 13.9500, "lng": 121.1667 },
+  "Lobo": { "lat": 13.6500, "lng": 121.2500 },
+  "Mabini": { "lat": 13.7500, "lng": 120.9167 },
+  "Malvar": { "lat": 14.0333, "lng": 121.1500 },
+  "Mataasnakahoy": { "lat": 13.9833, "lng": 121.1167 },
+  "Nasugbu": { "lat": 14.0667, "lng": 120.6500 },
+  "Padre Garcia": { "lat": 13.8500, "lng": 121.2000 },
+  "Rosario": { "lat": 13.8333, "lng": 121.2000 },
+  "San Jose": { "lat": 13.8667, "lng": 121.1000 },
+  "San Juan": { "lat": 13.8333, "lng": 121.3833 },
+  "San Luis": { "lat": 13.8333, "lng": 121.0000 },
+  "San Nicolas": { "lat": 13.9333, "lng": 120.9333 },
+  "San Pascual": { "lat": 13.8167, "lng": 121.0167 },
+  "Santa Teresita": { "lat": 13.9000, "lng": 120.9833 },
+  "Santo Tomas": { "lat": 14.0833, "lng": 121.1667 },
+  "Taal": { "lat": 13.8833, "lng": 120.9333 },
+  "Talisay": { "lat": 14.1000, "lng": 121.0167 },
+  "City of Tanauan": { "lat": 14.0833, "lng": 121.1500 },
+  "Taysan": { "lat": 13.8333, "lng": 121.2000 },
+  "Tingloy": { "lat": 13.6667, "lng": 121.0833 },
+  "Tuy": { "lat": 13.9500, "lng": 120.7333 },
+  "Mamburao ": {
+    "lat": 13.2167,
+    "lng": 120.5833
+  },
+  "Paluan": {
+    "lat": 13.4167,
+    "lng": 120.3667
+  },
+  "Santa Cruz": {
+    "lat": 13.3333,
+    "lng": 120.1667
+  },
+  "Sablayan": {
+    "lat": 12.8167,
+    "lng": 120.7833
+  },
+  "San Jose": {
+    "lat": 12.3500,
+    "lng": 121.0500
+  },
+  "Baco": {
+    "lat": 13.1667,
+    "lng": 121.0000
+  },
+  "Bansud": {
+    "lat": 12.7000,
+    "lng": 121.4333
+  },
+  "Bongabong": {
+    "lat": 12.7333,
+    "lng": 121.3333
+  },
+  "Bulalacao": {
+    "lat": 12.3833,
+    "lng": 121.4167
+  },
+  "Gloria": {
+    "lat": 12.8833,
+    "lng": 121.4833
+  },
+  "Mansalay": {
+    "lat": 12.4333,
+    "lng": 121.4667
+  },
+  "Pinamalayan": {
+    "lat": 13.0000,
+    "lng": 121.3667
+  },
+  "Pola": {
+    "lat": 13.1167,
+    "lng": 121.2833
+  },
+  "Puerto Galera": {
+    "lat": 13.5167,
+    "lng": 120.9333
+  },
+  "Roxas": {
+    "lat": 12.5500,
+    "lng": 121.5333
+  },
+  "San Teodoro": {
+    "lat": 13.3000,
+    "lng": 121.1167
+  },
+  "Socorro": {
+    "lat": 13.2000,
+    "lng": 121.2667
+  },
+  "Victoria": {
+    "lat": 13.2500,
+    "lng": 121.2833
+  },
+  "Bulalacao": {
+    "lat": 12.3833,
+    "lng": 121.4167
+  },
+  "Gloria": {
+    "lat": 12.8833,
+    "lng": 121.4833
+  },
+  "Mansalay": {
+    "lat": 12.4333,
+    "lng": 121.4667
+  },
+  "Pinamalayan": {
+    "lat": 13.0000,
+    "lng": 121.3667
+  },
+  "Pola": {
+    "lat": 13.1167,
+    "lng": 121.2833
+  },
+  "Puerto Galera": {
+    "lat": 13.5167,
+    "lng": 120.9333
+  },
+  "Roxas": {
+    "lat": 12.5500,
+    "lng": 121.5333
+  },
+  "San Teodoro": {
+    "lat": 13.3000,
+    "lng": 121.1167
+  },
+  "Socorro": {
+    "lat": 13.2000,
+    "lng": 121.2667
+  },
+  "Victoria": {
+    "lat": 13.2500,
+    "lng": 121.2833
+  },
+  "Aborlan": {
+    "lat": 9.4667,
+    "lng": 118.5500
+  },
+  "Bataraza": {
+    "lat": 8.5167,
+    "lng": 117.7667
+  },
+  "Brooke's Point": {
+    "lat": 8.7667,
+    "lng": 117.9000
+  },
+  "Busuanga": {
+    "lat": 12.1500,
+    "lng": 119.9000
+  },
+  "Cagayancillo": {
+    "lat": 9.5833,
+    "lng": 121.1833
+  },
+  "Coron": {
+    "lat": 11.9000,
+    "lng": 120.2000
+  },
+  "Culion": {
+    "lat": 11.8500,
+    "lng": 119.9833
+  },
+  "Dumaran": {
+    "lat": 10.5333,
+    "lng": 119.6333
+  },
+  "El Nido": {
+    "lat": 11.1833,
+    "lng": 119.4000
+  },
+  "Kalayaan": {
+    "lat": 11.0500,
+    "lng": 114.3000
+  },
+  "Linapacan": {
+    "lat": 11.5500,
+    "lng": 119.7833
+  },
+  "Magsaysay": {
+    "lat": 11.8833,
+    "lng": 120.0333
+  },
+  "Narra": {
+    "lat": 9.2833,
+    "lng": 118.4167
+  },
+  "Quezon": {
+    "lat": 9.0000,
+    "lng": 118.2833
+  },
+  "Rizal": {
+    "lat": 9.1833,
+    "lng": 118.4833
+  },
+  "Roxas": {
+    "lat": 9.6833,
+    "lng": 119.3500
+  },
+  "San Vicente": {
+    "lat": 12.6333,
+    "lng": 120.1833
+  },
+  "Sofronio Española": {
+    "lat": 9.1000,
+    "lng": 118.3333
+  },
+  "Taytay": {
+    "lat": 10.8167,
+    "lng": 119.5333
+  },
+  "Agdao": {
+    "lat": 12.0833,
+    "lng": 122.0333
+  },
+  "Alcantara": {
+    "lat": 12.2333,
+    "lng": 122.0000
+  },
+  "Banton": {
+    "lat": 12.9333,
+    "lng": 122.0333
+  },
+  "Cajidiocan": {
+    "lat": 12.5667,
+    "lng": 122.0500
+  },
+  "Calatrava": {
+    "lat": 12.6167,
+    "lng": 122.0000
+  },
+  "Concepcion": {
+    "lat": 12.3667,
+    "lng": 122.0333
+  },
+  "Corcuera": {
+    "lat": 12.6667,
+    "lng": 122.0333
+  },
+  "Ferrol": {
+    "lat": 12.5333,
+    "lng": 121.8833
+  },
+  "Looc": {
+    "lat": 12.2167,
+    "lng": 121.9667
+  },
+  "Magdiwang": {
+    "lat": 12.5833,
+    "lng": 122.0667
+  },
+  "Odiongan": {
+    "lat": 12.3667,
+    "lng": 121.9667
+  },
+  "Romblon": {
+    "lat": 12.5833,
+    "lng": 122.2667
+  },
+  "San Agustin": {
+    "lat": 12.7333,
+    "lng": 122.0500
+  },
+  "San Andres": {
+    "lat": 12.4833,
+    "lng": 122.0333
+  },
+  "San Fernando": {
+    "lat": 12.4500,
+    "lng": 122.0167
+  },
+  "San Jose": {
+    "lat": 12.3667,
+    "lng": 121.9500
+  },
+  "Santa Fe": {
+    "lat": 12.4667,
+    "lng": 122.0500
+  }
+}
