@@ -87,7 +87,7 @@ export function LoginForm() {
       console.error('Login error:', error)
       
       // Check if it's an account inactive error
-      if (error instanceof Error && (error.message.includes('ACCOUNT_INACTIVE') || error.cause?.message === 'ACCOUNT_INACTIVE')) {
+      if (error instanceof Error && (error.message.includes('ACCOUNT_INACTIVE') || (error.cause && typeof error.cause === 'object' && 'message' in error.cause && error.cause.message === 'ACCOUNT_INACTIVE'))) {
         setError('Your account is inactive. Please contact administrator.')
         toast.error('Your account is inactive. Please contact administrator.')
       } else {

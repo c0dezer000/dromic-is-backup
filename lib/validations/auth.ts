@@ -73,7 +73,7 @@ export const registerSchema = z.object({
   position: z.string().min(1, 'Position is required'),
   jobTitle: z.string().max(100).optional(),
   division: z.string().max(100).optional(),
-  qrtOptIn: z.boolean().default(false),
+  qrtOptIn: z.boolean().optional(),
   
   // Terms acceptance
   termsAccepted: z.boolean().refine(val => val === true, {

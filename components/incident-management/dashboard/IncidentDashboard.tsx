@@ -5,8 +5,8 @@ import { useSession } from 'next-auth/react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { AlertTriangle, Users, Clock, MapPin, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import IncidentDetailForm from '@/components/forms/incident-detail-form';
-import IncidentDataTable from './IncidentDataTable';
+import IncidentDetailForm from '@/components/incident-management/forms/incident-detail-form';
+import IncidentDataTable from '@/components/incident-management/tables/IncidentDataTable';
 
 interface Incident {
   id: string;

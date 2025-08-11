@@ -56,7 +56,7 @@ export function RegisterForm() {
       position: '',
       jobTitle: '',
       division: '',
-      qrtOptIn: false,
+      qrtOptIn: false as boolean,
       termsAccepted: false,
       ...stepData,
     },
