@@ -28,7 +28,7 @@ interface Incident {
 // Fetch incidents from API
 export default function IncidentDashboard() {
   const [activeTab, setActiveTab] = useState('my-reports');
-  const [showIncidentForm, setShowIncidentForm] = useState(false);
+  // Remove modal logic
   const { data: session } = useSession();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,34 +95,10 @@ export default function IncidentDashboard() {
     userLevel: { position: session?.user?.userLevel?.position || 'LGU' }
   };
 
-  // Prevent parent scroll when modal is open
-  if (typeof window !== "undefined") {
-    if (showIncidentForm) {
-      document.body.classList.add("overflow-hidden");
-    } else {
-      document.body.classList.remove("overflow-hidden");
-    }
-  }
+  // ...existing code...
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto">
-        {/* Incident Detail Form Modal */}
-        {showIncidentForm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="bg-white rounded-xl shadow-xl p-0 max-w-4xl w-full relative overflow-hidden">
-              <div className="max-h-[95vh] overflow-y-auto p-6">
-                <IncidentDetailForm
-                  onClose={() => setShowIncidentForm(false)}
-                  onSubmit={(detail: any) => {
-                    // Refresh incidents list after submission
-                    refreshIncidents();
-                    setShowIncidentForm(false);
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
         {/* User Details */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">DROMIC-IS Incident Management</h1>
@@ -196,41 +172,47 @@ export default function IncidentDashboard() {
           </Card>
         </div>
 
-        {/* My Incident Reports Section */}
-        <div className="bg-white rounded-xl shadow p-8">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-2xl font-bold">My Incident Reports</h2>
-              <p className="text-gray-500">Submit and manage incident detail reports for your jurisdiction</p>
+        {/* Tab Content */}
+        {activeTab === 'my-reports' && (
+          <div className="bg-white rounded-xl shadow p-8">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-2xl font-bold">My Incident Reports</h2>
+                <p className="text-gray-500">Submit and manage incident detail reports for your jurisdiction</p>
+              </div>
             </div>
-            <Button
-              className="bg-black text-white px-5 py-2 rounded-lg font-semibold flex items-center gap-2"
-              onClick={() => setShowIncidentForm(true)}
-            >
-              + New Report
-            </Button>
+            <div className="mb-6">
+              <input
+                type="text"
+                placeholder="Search by incident name or barangay..."
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-700 focus:outline-none focus:ring-2 focus:ring-dromic-blue-500"
+              />
+            </div>
+            {/* Debug info - remove in production */}
+            {process.env.NODE_ENV === 'development' && (
+              <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <h3 className="font-semibold text-yellow-800">Debug Info:</h3>
+                <p className="text-sm text-yellow-700">
+                  Frontend incidents count: {incidents.length} | 
+                  Database total count: {stats.totalReports}
+                </p>
+              </div>
+            )}
+            <IncidentDataTable incidents={incidents} onRefresh={refreshIncidents} />
           </div>
-          <div className="mb-6">
-            <input
-              type="text"
-              placeholder="Search by incident name or barangay..."
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-700 focus:outline-none focus:ring-2 focus:ring-dromic-blue-500"
+        )}
+        {activeTab === 'submit-reports' && (
+          <div className="bg-white rounded-xl shadow p-8">
+            <h2 className="text-2xl font-bold mb-2">Submit Incident Report</h2>
+            <p className="text-gray-500 mb-6">Fill out the form below to submit a new incident detail report for your jurisdiction.</p>
+            <IncidentDetailForm
+              onClose={() => {}}
+              onSubmit={(detail: any) => {
+                refreshIncidents();
+              }}
             />
           </div>
-          {/* Debug info - remove in production */}
-          {process.env.NODE_ENV === 'development' && (
-            <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <h3 className="font-semibold text-yellow-800">Debug Info:</h3>
-              <p className="text-sm text-yellow-700">
-                Frontend incidents count: {incidents.length} | 
-                Database total count: {stats.totalReports}
-              </p>
-            </div>
-          )}
-          
-          {/* Render dynamic incident cards */}
-          <IncidentDataTable incidents={incidents} onRefresh={refreshIncidents} />
-        </div>
+        )}
       </div>
     </div>
   );
