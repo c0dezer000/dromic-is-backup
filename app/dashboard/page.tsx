@@ -1,4 +1,5 @@
 import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Users, Shield, MapPin, Activity } from 'lucide-react'
 import Link from 'next/link'
@@ -6,10 +7,25 @@ import Link from 'next/link'
 export default async function DashboardPage() {
   const session = await auth()
 
+  // Fetch real data from database
+  const totalIncidentsCount = await db.incident.count();
+  
+  const activeIncidentsCount = await db.incident.count({
+    where: {
+      overall_status: 'Active'
+    }
+  });
+
+  const totalUsersCount = await db.account.count({
+    where: {
+      status: 'active'
+    }
+  });
+
   const stats = [
     {
       title: 'Active Users',
-      value: '1,234',
+      value: totalUsersCount.toString(),
       description: 'Registered system users',
       icon: Users,
     },
@@ -20,9 +36,9 @@ export default async function DashboardPage() {
       icon: Shield,
     },
     {
-      title: 'Location',
-      value: 'Philippines',
-      description: 'Coverage area',
+      title: 'Total Incidents',
+      value: totalIncidentsCount.toString(),
+      description: 'All incidents in database',
       icon: MapPin,
     },
     {

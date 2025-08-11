@@ -35,14 +35,25 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
   const [filteredOptions, setFilteredOptions] = useState<{ category: string; sub_cat: string; type: string; value: string }[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  // Location data states
+  const [regions, setRegions] = useState<any[]>([]);
+  const [provinces, setProvinces] = useState<any[]>([]);
+  const [cities, setCities] = useState<any[]>([]);
+  const [barangays, setBarangays] = useState<any[]>([]);
+
+  // Filtered options
+  const [filteredProvinces, setFilteredProvinces] = useState<any[]>([]);
+  const [filteredCities, setFilteredCities] = useState<any[]>([]);
+  const [filteredBarangays, setFilteredBarangays] = useState<any[]>([]);
+
   useEffect(() => {
-    async function fetchDisasterTypes() {
+    async function fetchAllData() {
       try {
-        const res = await fetch('/data/disaster.json');
-        const data = await res.json();
-        // Flatten the structure for dropdown
+        // Disaster types
+        const disasterRes = await fetch('/data/disaster.json');
+        const disasterData = await disasterRes.json();
         const options: { category: string; sub_cat: string; type: string; value: string }[] = [];
-        data.categories.forEach((cat: any) => {
+        disasterData.categories.forEach((cat: any) => {
           cat.sub_cat.forEach((sub: any) => {
             sub.disaster_types.forEach((dt: any) => {
               options.push({
@@ -56,25 +67,45 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         });
         setDisasterOptions(options);
         setFilteredOptions(options);
+
+        // Regions
+        const regionRes = await fetch('/data/psgc_regions_1q23.json');
+        const regionData = await regionRes.json();
+        setRegions(regionData);
+
+        // Provinces
+        const provinceRes = await fetch('/data/psgc_provinces_1q23.json');
+        const provinceData = await provinceRes.json();
+        setProvinces(provinceData);
+
+        // Cities
+        const cityRes = await fetch('/data/psgc_cities_1q23.json');
+        const cityData = await cityRes.json();
+        setCities(cityData);
+
+        // Barangays
+        const barangayRes = await fetch('/data/psgc_barangays_1q23.json');
+        const barangayData = await barangayRes.json();
+        setBarangays(barangayData);
       } catch (err) {
         setDisasterOptions([]);
         setFilteredOptions([]);
+        setRegions([]);
+        setProvinces([]);
+        setCities([]);
+        setBarangays([]);
       }
     }
-    fetchDisasterTypes();
+    fetchAllData();
   }, []);
 
   const handleDisasterTypeChange = (value: string) => {
     setFormData({ ...formData, disaster_type: value });
-    
-    // Filter options based on input
     const filtered = disasterOptions.filter(opt => 
       opt.type.toLowerCase().includes(value.toLowerCase())
     );
     setFilteredOptions(filtered);
     setShowSuggestions(value.length > 0 && filtered.length > 0);
-    
-    // Auto-fill category and subcategory if exact match
     const exactMatch = disasterOptions.find(opt => 
       opt.type.toLowerCase() === value.toLowerCase()
     );
@@ -97,6 +128,29 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
       subcategory: option.sub_cat
     }));
     setShowSuggestions(false);
+  };
+
+  // Location handlers
+  const handleRegionChange = (code: string) => {
+    setFormData({ ...formData, region: code, province: '', city_municipality: '', barangay: '' });
+    setFilteredProvinces(provinces.filter(p => p.region === code));
+    setFilteredCities([]);
+    setFilteredBarangays([]);
+  };
+
+  const handleProvinceChange = (code: string) => {
+    setFormData({ ...formData, province: code, city_municipality: '', barangay: '' });
+    setFilteredCities(cities.filter(c => c.province === code));
+    setFilteredBarangays([]);
+  };
+
+  const handleCityChange = (code: string) => {
+    setFormData({ ...formData, city_municipality: code, barangay: '' });
+    setFilteredBarangays(barangays.filter(b => b.city === code));
+  };
+
+  const handleBarangayChange = (code: string) => {
+    setFormData({ ...formData, barangay: code });
   };
 
   const handleSubmit = async (e: React.FormEvent, status: "Draft" | "For Validation") => {
@@ -226,48 +280,57 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="region">Region *</Label>
-                <Select value={formData.region} onValueChange={(value) => setFormData({ ...formData, region: value })}>
+                <Select value={formData.region} onValueChange={handleRegionChange}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select region" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Region IV-A">Region IV-A - CALABARZON</SelectItem>
-                    <SelectItem value="Region V">Region V - Bicol Region</SelectItem>
-                    <SelectItem value="NCR">National Capital Region (NCR)</SelectItem>
+                    {regions.map((r) => (
+                      <SelectItem key={r.code} value={r.code}>{r.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="province">Province *</Label>
-                <Input
-                  id="province"
-                  value={formData.province}
-                  onChange={(e) => setFormData({ ...formData, province: e.target.value })}
-                  placeholder="e.g., Laguna"
-                  required
-                />
+                <Select value={formData.province} onValueChange={handleProvinceChange} disabled={!formData.region}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select province" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredProvinces.map((p) => (
+                      <SelectItem key={p.code} value={p.code}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="city_municipality">City/Municipality *</Label>
-                <Input
-                  id="city_municipality"
-                  value={formData.city_municipality}
-                  onChange={(e) => setFormData({ ...formData, city_municipality: e.target.value })}
-                  placeholder="e.g., Santa Rosa"
-                  required
-                />
+                <Select value={formData.city_municipality} onValueChange={handleCityChange} disabled={!formData.province}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select city/municipality" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredCities.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="barangay">Barangay *</Label>
-                <Input
-                  id="barangay"
-                  value={formData.barangay}
-                  onChange={(e) => setFormData({ ...formData, barangay: e.target.value })}
-                  placeholder="e.g., Balibago"
-                  required
-                />
+                <Select value={formData.barangay} onValueChange={handleBarangayChange} disabled={!formData.city_municipality}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select barangay" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredBarangays.map((b) => (
+                      <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </div>

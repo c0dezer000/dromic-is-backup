@@ -1,121 +1,116 @@
 {
   "categories": [
     {
-      "name": "Natural Disasters",
+      "id": 1,
+      "name": "Natural",
       "sub_cat": [
         {
-          "name": "Hydrometeorological",
+          "id": 101,
+          "name": "Geohazards",
           "disaster_types": [
-            { "name": "Typhoon" },
-            { "name": "Tropical Storm" },
-            { "name": "Southwest Monsoon (Habagat)" },
-            { "name": "Northeast Monsoon (Amihan)" },
-            { "name": "Thunderstorm" },
-            { "name": "Tornado" },
-            { "name": "Flood" },
-            { "name": "Flash Flood" },
-            { "name": "Storm Surge" },
-            { "name": "Drought" },
-            { "name": "El Niño" },
-            { "name": "La Niña" }
+            { "id": 1001, "name": "Ashfall" },
+            { "id": 1002, "name": "Earthquake" },
+            { "id": 1003, "name": "Fissures" },
+            { "id": 1004, "name": "Ground Rupture" },
+            { "id": 1005, "name": "Landslide" },
+            { "id": 1006, "name": "Lahar" },
+            { "id": 1007, "name": "Liquefaction" },
+            { "id": 1008, "name": "Rockfall" },
+            { "id": 1009, "name": "Tsunami" },
+            { "id": 1010, "name": "Volcanic Eruption" }
           ]
         },
         {
-          "name": "Geological",
+          "id": 102,
+          "name": "Meteorological and Hydrological Hazards",
           "disaster_types": [
-            { "name": "Earthquake" },
-            { "name": "Volcanic Eruption" },
-            { "name": "Landslide" },
-            { "name": "Ground Rupture" },
-            { "name": "Liquefaction" },
-            { "name": "Tsunami" },
-            { "name": "Sinkhole" }
+            { "id": 1011, "name": "Big Waves" },
+            { "id": 1012, "name": "Drought" },
+            { "id": 1013, "name": "El Niño" },
+            { "id": 1014, "name": "Flash Flood" },
+            { "id": 1015, "name": "Flooding" },
+            { "id": 1016, "name": "Hailstorm" },
+            { "id": 1017, "name": "Heavy Rainfall" },
+            { "id": 1018, "name": "Heatwave" },
+            { "id": 1019, "name": "La Niña" },
+            { "id": 1020, "name": "Monsoon Rains" },
+            { "id": 1021, "name": "Storm Surge" },
+            { "id": 1022, "name": "Thunderstorm" },
+            { "id": 1023, "name": "Tornado" },
+            { "id": 1024, "name": "Tropical Cyclone" },
+            { "id": 1025, "name": "Typhoon" },
+            { "id": 1026, "name": "Wild Fire" }
           ]
         },
         {
-          "name": "Biological",
+          "id": 103,
+          "name": "Biological Hazards",
           "disaster_types": [
-            { "name": "Disease Outbreak" },
-            { "name": "Epidemic" },
-            { "name": "Pandemic" },
-            { "name": "Insect Infestation" },
-            { "name": "Animal Disease Outbreak" }
+            { "id": 1027, "name": "Animal Infestation" },
+            { "id": 1028, "name": "Epidemic" },
+            { "id": 1029, "name": "Pandemic" },
+            { "id": 1030, "name": "Plant Disease" }
           ]
         }
       ]
     },
     {
-      "name": "Human-Induced Disasters",
+      "id": 2,
+      "name": "Human-Induced",
       "sub_cat": [
         {
-          "name": "Fire Incidents",
+          "id": 201,
+          "name": "Societal Hazards",
           "disaster_types": [
-            { "name": "Structural Fire" },
-            { "name": "Forest Fire" },
-            { "name": "Grassland Fire" },
-            { "name": "Industrial Fire" },
-            { "name": "Vehicle Fire" }
+            { "id": 2001, "name": "Armed Conflict" },
+            { "id": 2002, "name": "Civil Unrest" },
+            { "id": 2003, "name": "Crime" },
+            { "id": 2004, "name": "Terrorist Attack" },
+            { "id": 2005, "name": "Human Stampede" }
           ]
         },
         {
-          "name": "Transportation Accidents",
+          "id": 202,
+          "name": "Technological and Industrial Hazards",
           "disaster_types": [
-            { "name": "Road Traffic Accident" },
-            { "name": "Maritime Accident" },
-            { "name": "Aviation Accident" },
-            { "name": "Railway Accident" }
-          ]
-        },
-        {
-          "name": "Industrial Accidents",
-          "disaster_types": [
-            { "name": "Chemical Spill" },
-            { "name": "Oil Spill" },
-            { "name": "Gas Leak" },
-            { "name": "Explosion" },
-            { "name": "Building Collapse" },
-            { "name": "Bridge Collapse" }
-          ]
-        },
-        {
-          "name": "Armed Conflict",
-          "disaster_types": [
-            { "name": "Terrorist Attack" },
-            { "name": "Armed Conflict" },
-            { "name": "Civil Unrest" },
-            { "name": "Mass Violence" }
+            { "id": 2006, "name": "Chemical Spill" },
+            { "id": 2007, "name": "Explosion" },
+            { "id": 2008, "name": "Fire" },
+            { "id": 2009, "name": "Hazardous Material Release" },
+            { "id": 2010, "name": "Industrial Accident" },
+            { "id": 2011, "name": "Nuclear Accident" },
+            { "id": 2012, "name": "Oil Spill" },
+            { "id": 2013, "name": "Power Outage" },
+            { "id": 2014, "name": "Structural Collapse" },
+            { "id": 2015, "name": "Transportation Accident" }
           ]
         }
       ]
     },
     {
-      "name": "Other Emergencies",
+      "id": 3,
+      "name": "Other",
       "sub_cat": [
         {
-          "name": "Environmental",
+          "id": 301,
+          "name": "Environmental Hazards",
           "disaster_types": [
-            { "name": "Environmental Pollution" },
-            { "name": "Toxic Waste" },
-            { "name": "Water Contamination" },
-            { "name": "Air Pollution" }
+            { "id": 3001, "name": "Deforestation" },
+            { "id": 3002, "name": "Desertification" },
+            { "id": 3003, "name": "Land Degradation" },
+            { "id": 3004, "name": "Ocean Acidification" },
+            { "id": 3005, "name": "Pollution" },
+            { "id": 3006, "name": "Radioactive Contamination" }
           ]
         },
         {
-          "name": "Security Incidents",
+          "id": 302,
+          "name": "Miscellaneous Hazards",
           "disaster_types": [
-            { "name": "Bomb Threat" },
-            { "name": "Hostage Situation" },
-            { "name": "Mass Evacuation" },
-            { "name": "Public Safety Threat" }
-          ]
-        },
-        {
-          "name": "Miscellaneous",
-          "disaster_types": [
-            { "name": "Power Outage" },
-            { "name": "Communication Breakdown" },
-            { "name": "Mass Casualty Incident" },
-            { "name": "Other" }
+            { "id": 3007, "name": "Critical Infrastructure Failure" },
+            { "id": 3008, "name": "Cyber Attack" },
+            { "id": 3009, "name": "Economic Crisis" },
+            { "id": 3010, "name": "Space Weather Hazards" }
           ]
         }
       ]

@@ -32,34 +32,57 @@ export default function IncidentDashboard() {
   const { data: session } = useSession();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalReports: 0,
+    forValidation: 0,
+    validated: 0,
+    draftReports: 0,
+    activeIncidents: 0
+  });
 
   useEffect(() => {
-    const fetchIncidents = async () => {
+    const fetchData = async () => {
       try {
-        const response = await fetch('/api/incidents');
-        if (response.ok) {
-          const data = await response.json();
-          setIncidents(data);
+        // Fetch incidents
+        const incidentsResponse = await fetch('/api/incidents');
+        if (incidentsResponse.ok) {
+          const incidentsData = await incidentsResponse.json();
+          setIncidents(incidentsData);
+        }
+
+        // Fetch real-time stats
+        const statsResponse = await fetch('/api/incidents/stats');
+        if (statsResponse.ok) {
+          const statsData = await statsResponse.json();
+          setStats(statsData);
         }
       } catch (error) {
-        console.error('Failed to fetch incidents:', error);
+        console.error('Failed to fetch data:', error);
       } finally {
         setLoading(false);
       }
     };
-    fetchIncidents();
+    fetchData();
   }, []);
 
   const refreshIncidents = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/incidents');
-      if (response.ok) {
-        const data = await response.json();
-        setIncidents(data);
+      // Fetch incidents
+      const incidentsResponse = await fetch('/api/incidents');
+      if (incidentsResponse.ok) {
+        const incidentsData = await incidentsResponse.json();
+        setIncidents(incidentsData);
+      }
+
+      // Fetch updated stats
+      const statsResponse = await fetch('/api/incidents/stats');
+      if (statsResponse.ok) {
+        const statsData = await statsResponse.json();
+        setStats(statsData);
       }
     } catch (error) {
-      console.error('Failed to fetch incidents:', error);
+      console.error('Failed to fetch data:', error);
     } finally {
       setLoading(false);
     }
@@ -71,12 +94,6 @@ export default function IncidentDashboard() {
     email: session?.user?.email || '',
     userLevel: { position: session?.user?.userLevel?.position || 'LGU' }
   };
-
-  // Summary stats from real data
-  const totalReports = incidents.length;
-  const forValidation = incidents.filter(i => i.overall_status === 'For Validation').length;
-  const validated = incidents.filter(i => i.overall_status === 'Validated').length;
-  const draftReports = incidents.filter(i => i.overall_status === 'Draft').length;
 
   // Prevent parent scroll when modal is open
   if (typeof window !== "undefined") {
@@ -146,7 +163,7 @@ export default function IncidentDashboard() {
               <CardTitle>Total Reports</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">{totalReports}</div>
+              <div className="text-3xl font-bold">{stats.totalReports}</div>
               <div className="text-sm text-gray-500">Incident detail reports</div>
             </CardContent>
           </Card>
@@ -155,7 +172,7 @@ export default function IncidentDashboard() {
               <CardTitle>For Validation</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">{forValidation}</div>
+              <div className="text-3xl font-bold">{stats.forValidation}</div>
               <div className="text-sm text-gray-500">Awaiting field officer review</div>
             </CardContent>
           </Card>
@@ -164,7 +181,7 @@ export default function IncidentDashboard() {
               <CardTitle>Validated</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">{validated}</div>
+              <div className="text-3xl font-bold">{stats.validated}</div>
               <div className="text-sm text-gray-500">Approved reports</div>
             </CardContent>
           </Card>
@@ -173,7 +190,7 @@ export default function IncidentDashboard() {
               <CardTitle>Draft Reports</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">{draftReports}</div>
+              <div className="text-3xl font-bold">{stats.draftReports}</div>
               <div className="text-sm text-gray-500">Incomplete submissions</div>
             </CardContent>
           </Card>
@@ -200,8 +217,19 @@ export default function IncidentDashboard() {
               className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-700 focus:outline-none focus:ring-2 focus:ring-dromic-blue-500"
             />
           </div>
+          {/* Debug info - remove in production */}
+          {process.env.NODE_ENV === 'development' && (
+            <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <h3 className="font-semibold text-yellow-800">Debug Info:</h3>
+              <p className="text-sm text-yellow-700">
+                Frontend incidents count: {incidents.length} | 
+                Database total count: {stats.totalReports}
+              </p>
+            </div>
+          )}
+          
           {/* Render dynamic incident cards */}
-          <IncidentDataTable incidents={incidents} />
+          <IncidentDataTable incidents={incidents} onRefresh={refreshIncidents} />
         </div>
       </div>
     </div>
