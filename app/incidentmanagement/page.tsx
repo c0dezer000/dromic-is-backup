@@ -1,4 +1,4 @@
-import IncidentDashboard from './IncidentDashboard'
+import IncidentDashboard from '@/components/incident-management/dashboard/IncidentDashboard'
 
 export default function IncidentManagementPage() {
   return (

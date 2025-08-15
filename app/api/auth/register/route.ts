@@ -30,9 +30,10 @@ export async function POST(request: NextRequest) {
       region, 
       province, 
       city, 
-      barangay, 
+      position, 
       jobTitle, 
       division,
+      qrtOptIn,
       termsAccepted 
     } = validatedFields.data
 
@@ -56,15 +57,15 @@ export async function POST(request: NextRequest) {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 12)
 
-    // Get default user level (LGU)
-    const defaultUserLevel = await db.user_level.findFirst({
-      where: { position: 'LGU' },
+    // Get selected user level
+    const selectedUserLevel = await db.user_level.findUnique({
+      where: { id: position },
     })
 
-    if (!defaultUserLevel) {
+    if (!selectedUserLevel) {
       return Response.json(
-        { error: 'Default user level not found' },
-        { status: 500 }
+        { error: 'Selected user level not found' },
+        { status: 400 }
       )
     }
 
@@ -82,10 +83,10 @@ export async function POST(request: NextRequest) {
         region,
         province,
         city,
-        barangay: barangay || null,
         job_title: jobTitle || null,
         division: division || null,
-        status: 'Active',
+        QRT: qrtOptIn || false,
+        status: 'Inactive',
       },
     })
 
@@ -97,8 +98,8 @@ export async function POST(request: NextRequest) {
         username,
         password: hashedPassword,
         profileId: profile.id,
-        user_levelId: defaultUserLevel.id,
-        status: 'Active',
+        user_levelId: selectedUserLevel.id,
+        status: 'Inactive',
         terms_accepted: termsAccepted,
       },
     })

@@ -1,8 +1,14 @@
 import NextAuth from 'next-auth'
 import Credentials from 'next-auth/providers/credentials'
+import { CredentialsSignin } from 'next-auth'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { loginSchema } from '@/lib/validations/auth'
+
+// Custom error class for inactive accounts
+class AccountInactiveError extends CredentialsSignin {
+  code = 'ACCOUNT_INACTIVE'
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
@@ -12,64 +18,83 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        // Debug: log incoming credentials
-        console.log('[NextAuth][authorize] Incoming credentials:', credentials)
-        const validatedFields = loginSchema.safeParse(credentials)
-        if (!validatedFields.success) {
-          console.log('[NextAuth][authorize] Validation failed:', validatedFields.error)
-          return null
-        }
+        try {
+          const validatedFields = loginSchema.safeParse(credentials)
+          
+          if (!validatedFields.success) {
+            return null
+          }
 
-        const { email, password } = validatedFields.data
+          const { email, password } = validatedFields.data
 
-        // Find user by email or username
-        const user = await db.account.findFirst({
-          where: {
-            OR: [
-              { email: email },
-              { username: email }
-            ]
-          },
-          include: {
-            profile: true,
-            user_level: true,
-          },
-        })
-        console.log('[NextAuth][authorize] User found:', user)
+          // Find user by email or username
+          const user = await db.account.findFirst({
+            where: {
+              OR: [
+                { email: email },
+                { username: email }
+              ]
+            },
+            include: {
+              profile: true,
+              user_level: true,
+            },
+          })
 
-        if (!user) {
-          console.log('[NextAuth][authorize] No user found for email/username:', email)
-          return null
-        }
-        if (!user.password) {
-          console.log('[NextAuth][authorize] User has no password set:', user)
-          return null
-        }
-        if (user.status.toLowerCase() !== 'active') {
-          console.log('[NextAuth][authorize] User status is not active:', user.status)
-          return null
-        }
+          if (!user || !user.password) {
+            return null
+          }
 
-        const passwordsMatch = await bcrypt.compare(password, user.password)
-        console.log('[NextAuth][authorize] Passwords match:', passwordsMatch)
-        if (!passwordsMatch) {
-          console.log('[NextAuth][authorize] Password does not match for user:', email)
-          return null
-        }
+          // Check if account is active (case-insensitive)
+          if (user.status?.toLowerCase() !== 'active') {
+            // Return null to trigger CredentialsSignin, but we'll handle this in signIn callback
+            return null
+          }
 
-        // Debug: successful login
-        console.log('[NextAuth][authorize] Login successful for user:', email)
-        return {
-          id: user.id,
-          email: user.email || user.username || '',
-          name: user.profile ? `${user.profile.firstname} ${user.profile.lastname}` : user.username || user.email || '',
-          profileId: user.profileId || '',
-          userLevel: user.user_level,
+          const passwordsMatch = await bcrypt.compare(password, user.password)
+          
+          if (!passwordsMatch) {
+            return null
+          }
+
+          return {
+            id: user.id,
+            email: user.email || user.username || '',
+            name: user.profile ? `${user.profile.firstname} ${user.profile.lastname}` : user.username || user.email || '',
+            profileId: user.profileId || '',
+            userLevel: user.user_level,
+          }
+        } catch (error) {
+          // If it's our custom AccountInactiveError, re-throw it
+          if (error instanceof AccountInactiveError) {
+            throw error
+          }
+          // For other errors, return null (no logging to reduce terminal noise)
+          return null
         }
       },
     }),
   ],
   callbacks: {
+    async signIn({ user, credentials }) {
+      // If user is null and we have credentials, check if it's an inactive account
+      if (!user && credentials) {
+        // Re-check the user to see if it exists but is inactive
+        const existingUser = await db.account.findFirst({
+          where: {
+            OR: [
+              { email: credentials.email as string },
+              { username: credentials.email as string }
+            ]
+          }
+        })
+        
+        if (existingUser && existingUser.status?.toLowerCase() !== 'active') {
+          throw new Error('ACCOUNT_INACTIVE')
+        }
+      }
+      return true
+    },
     async jwt({ token, user }) {
       if (user) {
         token.profileId = user.profileId
