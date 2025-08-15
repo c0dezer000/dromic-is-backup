@@ -48,10 +48,33 @@ export async function GET(request: NextRequest) {
       const details = incidentDetailsByIncident[incident.id] || [];
       const total_affected_families = details.reduce((sum: number, d: any) => sum + (d.affected_families || 0), 0);
       const total_affected_individuals = details.reduce((sum: number, d: any) => sum + (d.affected_individuals || 0), 0);
+
+      // Location normalization
+      function normalizeLocation(loc: any) {
+        if (!loc) return '';
+        if (typeof loc === 'string') return loc;
+        if (Array.isArray(loc)) return loc[0]?.name || '';
+        if (typeof loc === 'object' && 'name' in loc) return loc.name;
+        return JSON.stringify(loc);
+      }
+
+      // Created by mapping
+      const createdBy = incident.account_incident_created_byToaccount;
+      const created_by_name = createdBy?.profile
+        ? `${createdBy.profile.firstname} ${createdBy.profile.lastname}`.trim()
+        : createdBy?.username || createdBy?.email || 'Unknown';
+      const created_by_office = createdBy?.user_level?.position || 'Unknown';
+
       return {
         ...incident,
         total_affected_families,
         total_affected_individuals,
+        region: normalizeLocation(incident.region),
+        province: normalizeLocation(incident.province),
+        city_municipality: normalizeLocation(incident.city_municipality),
+        barangay: normalizeLocation(incident.barangay),
+        created_by_name,
+        created_by_office,
       };
     });
 
