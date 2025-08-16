@@ -1,8 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Eye, Users, Clock, CheckCircle, AlertTriangle, MapPin, Calendar, Trash2, Loader2 } from 'lucide-react'
+import { Eye, Users, Clock, CheckCircle, AlertTriangle, MapPin, Calendar, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import ActionMenu from '@/components/incident-management/ui/ActionMenu'
 
 interface Incident {
   id: string;
@@ -115,20 +116,13 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
                 {incident.overall_status === 'Monitoring' ? <Clock className="h-4 w-4 text-yellow-500" /> : null}
                 {incident.overall_status === 'Resolved' ? <CheckCircle className="h-4 w-4 text-green-500" /> : null}
               </CardTitle>
-              <Button
-                className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
-                onClick={handleGenerateReport}
-                disabled={isGenerating}
-                aria-busy={isGenerating}
-              >
-                {isGenerating ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Generating...
-                  </span>
-                ) : (
-                  'Generate Report'
-                )}
-              </Button>
+              <ActionMenu
+                actions={[
+                  { label: 'View Details', onClick: () => { /* TODO: navigate to details */ } },
+                  { label: isGenerating ? 'Generating...' : 'Generate Report', onClick: () => { if (!isGenerating) handleGenerateReport() } },
+                  { label: 'Delete', onClick: () => handleDeleteIncident(incident.id), danger: true },
+                ]}
+              />
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-2">
@@ -176,22 +170,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
               <div className="text-sm text-gray-600">
                 <span className="font-medium">Created by:</span> {incident.created_by_name || 'Unknown'} ({incident.created_by_office || 'Unknown'})
               </div>
-              <div className="mt-2 flex gap-2">
-                <Button variant="outline" size="sm" className="text-sm" disabled={isGenerating}>
-                  <Eye className="h-4 w-4 mr-1" />
-                  View Details
-                </Button>
-                <Button 
-                  variant="destructive" 
-                  size="sm" 
-                  className="text-sm"
-                  onClick={() => handleDeleteIncident(incident.id)}
-                  disabled={isGenerating}
-                >
-                  <Trash2 className="h-4 w-4 mr-1" />
-                  Delete
-                </Button>
-              </div>
+              {/* actions moved to header ellipsis menu */}
             </CardContent>
           </Card>
         );
