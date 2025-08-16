@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { X, Save, Send } from "lucide-react";
+import { toast } from 'sonner'
 
 interface IncidentDetailFormProps {
   onClose: () => void;
@@ -29,7 +30,10 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
     partially_damaged: "",
     totally_damaged: "",
     summary: "",
+    date_of_occurrence: "",
   });
+  // Today's date string (YYYY-MM-DD) for max attribute and validation
+  const today = new Date().toISOString().slice(0, 10);
 
   const [disasterOptions, setDisasterOptions] = useState<{ category: string; sub_cat: string; type: string; value: string }[]>([]);
   const [filteredOptions, setFilteredOptions] = useState<{ category: string; sub_cat: string; type: string; value: string }[]>([]);
@@ -155,8 +159,23 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
 
   const handleSubmit = async (e: React.FormEvent, status: "Draft" | "For Validation") => {
     e.preventDefault();
+    // Client-side validation: date_of_occurrence must not be in the future
+    if (formData.date_of_occurrence && formData.date_of_occurrence > today) {
+      alert('Date of occurrence cannot be in the future.');
+      return;
+    }
     
     try {
+      // Resolve human-readable names for selected location codes
+      const getName = (list: any[], code: string) => {
+        if (!code) return '';
+        const found = list.find((item: any) => item.code === code || item.code === Number(code) || String(item.code) === String(code));
+        return found ? (found.name || found.region_name || found.province_name || '') : '';
+      };
+      const region_name = getName(regions, formData.region) || undefined;
+      const province_name = getName(provinces, formData.province) || undefined;
+      const city_name = getName(cities, formData.city_municipality) || undefined;
+      const barangay_name = getName(barangays, formData.barangay) || undefined;
       const response = await fetch('/api/incidents', {
         method: 'POST',
         headers: {
@@ -169,20 +188,47 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
           subcategory: formData.subcategory || 'Other',
           detail_status: status,
           summary: formData.summary,
+          // send codes and human-readable names
           region: formData.region,
+          region_name,
           province: formData.province,
+          province_name,
           city: formData.city_municipality,
+          city_name,
           barangay: formData.barangay,
+          barangay_name,
           affected_families: Number.parseInt(formData.affected_families) || 0,
           affected_individuals: Number.parseInt(formData.affected_individuals) || 0,
           partially_damaged: Number.parseInt(formData.partially_damaged) || 0,
           totally_damaged: Number.parseInt(formData.totally_damaged) || 0,
+          // Send date of occurrence (user may select a future date)
+          date_of_occurrence: formData.date_of_occurrence || undefined,
         }),
       });
 
       if (response.ok) {
         const newIncident = await response.json();
-        onSubmit(newIncident);
+        // Notify user and clear form
+        toast.success('Incident submitted successfully');
+        // Reset to initial state, but preserve default date
+        setFormData({
+          incident_name: '',
+          disaster_type: '',
+          category: '',
+          subcategory: '',
+          region: '',
+          province: '',
+          city_municipality: '',
+          barangay: '',
+          affected_families: '',
+          affected_individuals: '',
+          families_4ps: '',
+          partially_damaged: '',
+          totally_damaged: '',
+          summary: '',
+          date_of_occurrence: today,
+        });
+        onSubmit?.(newIncident);
       } else {
         console.error('Failed to submit incident');
       }
@@ -190,6 +236,11 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
       console.error('Error submitting incident:', error);
     }
   };
+
+  // Set default date_of_occurrence to today (YYYY-MM-DD)
+  useEffect(() => {
+    setFormData(prev => ({ ...prev, date_of_occurrence: prev.date_of_occurrence || today }));
+  }, [today]);
 
   return (
     <Card className="max-w-4xl mx-auto">
@@ -272,6 +323,19 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
                 className="bg-gray-50"
               />
             </div>
+          </div>
+
+          {/* Date of Occurrence Field (moved below Category/Subcategory) */}
+          <div className="space-y-2">
+            <Label htmlFor="date_of_occurrence">Date of Occurrence *</Label>
+            <Input
+              id="date_of_occurrence"
+              type="date"
+              value={formData.date_of_occurrence}
+              onChange={(e) => setFormData({ ...formData, date_of_occurrence: e.target.value })}
+              required
+              max={today} // Prevent future dates
+            />
           </div>
 
           {/* Location Information */}

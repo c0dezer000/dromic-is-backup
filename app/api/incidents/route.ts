@@ -95,7 +95,21 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     console.log('Incident submission data:', body);
-    
+
+    // Parse optional date_of_occurrence from client; allow future dates
+    let dateOfOccurrence: Date | null = null;
+    if (body.date_of_occurrence) {
+      const parsed = new Date(body.date_of_occurrence);
+      if (!isNaN(parsed.getTime())) {
+        dateOfOccurrence = parsed;
+      } else {
+        console.warn('Invalid date_of_occurrence provided, falling back to now');
+      }
+    }
+
+    const now = new Date();
+    const reportedDate = dateOfOccurrence || now;
+
     // Create new incident first
     const incidentId = crypto.randomUUID();
     const incident = await db.incident.create({
@@ -105,13 +119,14 @@ export async function POST(request: NextRequest) {
         disaster_type: body.disaster_type || 'Other',
         category: body.category || 'Natural Disaster',
         overall_status: body.detail_status || 'Draft',
-        reported_datetime: new Date(),
+        reported_datetime: reportedDate,
         summary: body.summary || '',
         created_by: session.user.id,
-        created_at: new Date(),
+        created_at: now,
+        // Prefer human-readable names when available (sent as region_name, province_name, etc.)
         region: body.region ? { 
           code: body.region,
-          name: body.region
+          name: body.region_name || body.region
         } : undefined,
       }
     });
@@ -121,10 +136,11 @@ export async function POST(request: NextRequest) {
       data: {
         id: crypto.randomUUID(),
         incident_id: incidentId,
-        region: body.region || null,
-        province: body.province || null,
-        city_municipality: body.city || null,
-        barangay: body.barangay || null,
+        // Store human-readable names where provided, else fall back to codes
+        region: body.region_name || body.region || null,
+        province: body.province_name || body.province || null,
+        city_municipality: body.city_name || body.city || null,
+        barangay: body.barangay_name || body.barangay || null,
         affected_families: body.affected_families || 0,
         affected_individuals: body.affected_individuals || 0,
         families_4ps: body.families_4ps || 0,
@@ -134,10 +150,10 @@ export async function POST(request: NextRequest) {
         sub_incident_name: body.incident_name || null,
         detail_status: body.detail_status || 'Draft',
         summary: body.summary || '',
-        reported_datetime: new Date(),
+        reported_datetime: reportedDate,
         created_by: session.user.id,
-        created_at: new Date(),
-        updated_at: new Date(),
+        created_at: now,
+        updated_at: now,
       }
     });
 
@@ -149,8 +165,8 @@ export async function POST(request: NextRequest) {
           incident_details_id: incidentDetail.id,
           partially_damaged: body.partially_damaged || 0,
           totally_damaged: body.totally_damaged || 0,
-          created_at: new Date(),
-          updated_at: new Date(),
+          created_at: now,
+          updated_at: now,
         }
       });
     }
