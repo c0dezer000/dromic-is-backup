@@ -1,7 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Eye, Users, Clock, CheckCircle, AlertTriangle, MapPin, Calendar, Trash2 } from 'lucide-react'
+import { Eye, Users, Clock, CheckCircle, AlertTriangle, MapPin, Calendar, Trash2, Loader2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 interface Incident {
   id: string;
@@ -26,6 +27,23 @@ interface IncidentDataTableProps {
 }
 
 const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => {
+  const [isGenerating, setIsGenerating] = useState(false)
+
+  // Prevent navigation/refresh while generating and lock scroll
+  useEffect(() => {
+    if (!isGenerating) return
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handler)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('beforeunload', handler)
+      document.body.style.overflow = prev
+    }
+  }, [isGenerating])
   const handleDeleteIncident = async (incidentId: string) => {
     if (!confirm('Are you sure you want to delete this incident? This action cannot be undone.')) {
       return;
@@ -67,6 +85,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
         }
         // Placeholder for report generation
         const handleGenerateReport = async () => {
+          setIsGenerating(true)
           try {
             const res = await fetch('/api/incidents/generate-report', {
               method: 'POST',
@@ -83,6 +102,8 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
             }
           } catch (err) {
             alert('Error generating report');
+          } finally {
+            setIsGenerating(false)
           }
         };
         return (
@@ -97,8 +118,16 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
               <Button
                 className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
                 onClick={handleGenerateReport}
+                disabled={isGenerating}
+                aria-busy={isGenerating}
               >
-                Generate Report
+                {isGenerating ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Generating...
+                  </span>
+                ) : (
+                  'Generate Report'
+                )}
               </Button>
             </CardHeader>
             <CardContent>
@@ -148,7 +177,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
                 <span className="font-medium">Created by:</span> {incident.created_by_name || 'Unknown'} ({incident.created_by_office || 'Unknown'})
               </div>
               <div className="mt-2 flex gap-2">
-                <Button variant="outline" size="sm" className="text-sm">
+                <Button variant="outline" size="sm" className="text-sm" disabled={isGenerating}>
                   <Eye className="h-4 w-4 mr-1" />
                   View Details
                 </Button>
@@ -157,6 +186,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
                   size="sm" 
                   className="text-sm"
                   onClick={() => handleDeleteIncident(incident.id)}
+                  disabled={isGenerating}
                 >
                   <Trash2 className="h-4 w-4 mr-1" />
                   Delete
@@ -170,6 +200,17 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
         <div className="text-center py-8 text-gray-500">
           <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-gray-300" />
           <p>No incidents found matching your criteria.</p>
+        </div>
+      )}
+      {isGenerating && (
+        <div className="fixed inset-0 z-[1000] bg-black/40 backdrop-blur-sm flex items-center justify-center">
+          <div className="bg-white rounded-lg p-6 shadow-lg flex items-center gap-3">
+            <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+            <div>
+              <p className="font-medium">Generating report...</p>
+              <p className="text-sm text-gray-500">Please wait. Don’t close or navigate away.</p>
+            </div>
+          </div>
         </div>
       )}
     </div>
