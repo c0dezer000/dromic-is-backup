@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 
@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     console.log('Fetching incidents for user:', session.user.id);
 
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
       if (!profile) {
         console.warn('LGU user missing profile information in session; returning empty list.');
-        return Response.json([]);
+        return NextResponse.json([]);
       }
 
       // Collect candidate jurisdiction strings from multiple possible fields
@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
       const incidentIds = matchingDetails.map((d: any) => d.incident_id).filter(Boolean);
       if (incidentIds.length === 0) {
         console.log(`No incidents found for resolved municipality candidates: ${JSON.stringify(candidates)}`);
-        return Response.json([]);
+        return NextResponse.json([]);
       }
 
       incidents = await db.incident.findMany({
@@ -153,11 +153,15 @@ export async function GET(request: NextRequest) {
 
     // Get incident details for all incidents
     const incidentIds = incidents.map((incident: any) => incident.id);
+    // Fetch incident details including damaged houses assessments so the UI can autopopulate those fields
     const incidentDetails = await db.incident_details.findMany({
       where: {
         incident_id: {
           in: incidentIds
         }
+      },
+      include: {
+        incident_damaged_houses_assessment: true,
       }
     });
 
@@ -169,7 +173,22 @@ export async function GET(request: NextRequest) {
     }, {} as Record<string, any[]>);
 
     const incidentsWithTotals = incidents.map((incident: any) => {
-      const details = incidentDetailsByIncident[incident.id] || [];
+      let details = (incidentDetailsByIncident[incident.id] || []).map((d: any) => {
+        // Merge damaged houses assessment (if any) onto the detail object for easier UI consumption
+        const copy = { ...d };
+        const dha = (d.incident_damaged_houses_assessment && d.incident_damaged_houses_assessment[0]) || null;
+        if (dha) {
+          copy.partially_damaged = dha.partially_damaged || 0;
+          copy.totally_damaged = dha.totally_damaged || 0;
+        } else {
+          // fallbacks if stored directly on detail (for backward compatibility)
+          copy.partially_damaged = d.partially_damaged || 0;
+          copy.totally_damaged = d.totally_damaged || 0;
+        }
+        // ensure families_4ps is present
+        copy.families_4ps = d.families_4ps || 0;
+        return copy;
+      });
       const total_affected_families = details.reduce((sum: number, d: any) => sum + (d.affected_families || 0), 0);
       const total_affected_individuals = details.reduce((sum: number, d: any) => sum + (d.affected_individuals || 0), 0);
 
@@ -191,6 +210,12 @@ export async function GET(request: NextRequest) {
 
       return {
         ...incident,
+  // include the related incident_details so front-end viewers can autopopulate fields
+  incident_details: details,
+  // helpful counts for summary UI
+  total_details: details.length,
+  validated_details: details.filter((d: any) => (d.detail_status || '').toString().toLowerCase() === 'validated').length,
+  pending_details: details.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
         total_affected_families,
         total_affected_individuals,
         region: normalizeLocation(incident.region),
@@ -203,10 +228,15 @@ export async function GET(request: NextRequest) {
     });
 
     console.log(`Returning incidents with totals: ${incidentsWithTotals.length}`);
-    return Response.json(incidentsWithTotals);
+    return NextResponse.json(incidentsWithTotals);
   } catch (error) {
     console.error('Incidents fetch error:', error);
-    return Response.json({ error: 'Internal server error' }, { status: 500 });
+    // Handle database connectivity issues gracefully
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P1001') {
+      console.error('Database unreachable (P1001). Returning empty array to keep UI functional.');
+      return NextResponse.json([]);
+    }
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -214,7 +244,7 @@ export async function POST(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await request.json();
@@ -296,10 +326,14 @@ export async function POST(request: NextRequest) {
     }
 
     console.log('Incident and incident details created successfully:', { incident, incidentDetail });
-    return Response.json({ incident, incidentDetail }, { status: 201 });
+    return NextResponse.json({ incident, incidentDetail }, { status: 201 });
   } catch (error) {
     console.error('Incident creation error:', error);
-    return Response.json({ 
+    // Handle database connectivity issues  
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P1001') {
+      return NextResponse.json({ error: 'Database unavailable. Please try again later.' }, { status: 503 });
+    }
+    return NextResponse.json({ 
       error: 'Internal server error', 
       details: error instanceof Error ? error.message : 'Unknown error' 
     }, { status: 500 });
@@ -310,14 +344,14 @@ export async function DELETE(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
     const incidentId = searchParams.get('id');
 
     if (!incidentId) {
-      return Response.json({ error: 'Incident ID is required' }, { status: 400 });
+      return NextResponse.json({ error: 'Incident ID is required' }, { status: 400 });
     }
 
     console.log('Deleting incident:', incidentId);
@@ -397,10 +431,14 @@ export async function DELETE(request: NextRequest) {
     });
 
     console.log('Incident deleted successfully:', deletedIncident);
-    return Response.json({ message: 'Incident deleted successfully' }, { status: 200 });
+    return NextResponse.json({ message: 'Incident deleted successfully' }, { status: 200 });
   } catch (error) {
     console.error('Incident deletion error:', error);
-    return Response.json({ 
+    // Handle database connectivity issues
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P1001') {
+      return NextResponse.json({ error: 'Database unavailable. Please try again later.' }, { status: 503 });
+    }
+    return NextResponse.json({ 
       error: 'Internal server error', 
       details: error instanceof Error ? error.message : 'Unknown error' 
     }, { status: 500 });
