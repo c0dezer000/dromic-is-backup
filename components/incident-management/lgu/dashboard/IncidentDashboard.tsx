@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { AlertTriangle, Users, Clock, MapPin, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import IncidentDetailForm from '@/components/incident-management/forms/incident-detail-form';
-import IncidentDataTable from '@/components/incident-management/tables/IncidentDataTable';
+import IncidentDataTable from '@/components/incident-management/lgu/tables/IncidentDataTable';
 
 interface Incident {
   id: string;

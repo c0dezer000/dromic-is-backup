@@ -8,24 +8,148 @@ export async function GET(request: NextRequest) {
     if (!session?.user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
-
     console.log('Fetching incidents for user:', session.user.id);
 
-    // Fetch incidents
-    const incidents = await db.incident.findMany({
-      where: {
-        // created_by: session.user.id,
-      },
-      include: {
-        account_incident_created_byToaccount: {
-          include: {
-            profile: true,
-            user_level: true
-          }
+    // Determine if user is an LGU user (use typed session.user.userLevel)
+    const position = (session.user?.userLevel?.position || '').toString().toLowerCase();
+    const isLGU = position === 'lgu' || position.includes('lgu') || position.includes('local');
+
+    // For LGU users we will resolve jurisdiction candidates from profile/session and
+    // try multiple matching strategies (case-insensitive DB queries per candidate,
+    // then province-scoped fuzzy JS matching). This tolerates formatting differences.
+    let incidents: any[] = [];
+    if (isLGU) {
+      // Resolve profile either from session.profileId or session.user.profile if present
+      let profile: any = null;
+      if (session.user.profileId) {
+        profile = await db.profile.findUnique({ where: { id: session.user.profileId } });
+      } else if ((session.user as any).profile) {
+        profile = (session.user as any).profile;
+      }
+
+      if (!profile) {
+        console.warn('LGU user missing profile information in session; returning empty list.');
+        return Response.json([]);
+      }
+
+      // Collect candidate jurisdiction strings from multiple possible fields
+      const candidates = [
+        profile.city,
+        profile.city_name,
+        profile.municipality,
+        profile.municipality_name,
+        profile.city_municipality,
+        (session.user as any)?.office?.municipality,
+        (session.user as any)?.office?.city_municipality,
+      ].filter(Boolean).map((s: any) => (s || '').toString().trim());
+
+      const normalize = (s: any) => (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      let matchingDetails: any[] = [];
+
+      // Try direct DB matches per candidate
+      for (const cand of candidates) {
+        if (!cand) continue;
+        console.log(`Trying municipality candidate: '${cand}'`);
+        matchingDetails = await db.incident_details.findMany({
+          where: {
+            OR: [
+              { city_municipality: { equals: cand, mode: 'insensitive' } },
+              { city_municipality: { contains: cand, mode: 'insensitive' } },
+            ],
+          },
+          select: { incident_id: true, city_municipality: true, province: true },
+          take: 1000,
+        });
+        if (matchingDetails.length > 0) {
+          console.log(`Found ${matchingDetails.length} direct matches for candidate '${cand}'`);
+          break;
         }
-      },
-      orderBy: { reported_datetime: 'desc' },
-    });
+      }
+
+      // Province-scoped fuzzy fallback
+      if (matchingDetails.length === 0) {
+        const provinceVal = profile.province || (profile as any).province_name || null;
+        if (provinceVal && candidates.length > 0) {
+          console.log(`No direct municipality matches; trying province-scoped fuzzy match using province='${provinceVal}'`);
+          const candidateDetails = await db.incident_details.findMany({
+            where: { province: { equals: provinceVal.toString(), mode: 'insensitive' } },
+            select: { incident_id: true, city_municipality: true, province: true },
+            take: 2000,
+          });
+
+          const candNorms = candidates.map(normalize);
+          const matched = candidateDetails.filter((d: any) => {
+            const cmNorm = normalize(d.city_municipality);
+            return candNorms.some((cn: string) => cn === cmNorm || cmNorm.includes(cn) || cn.includes(cmNorm));
+          });
+
+          if (matched.length > 0) {
+            matchingDetails = matched;
+            console.log(`Province-scoped fuzzy match found ${matched.length} detail rows`);
+          } else {
+            console.log('Province-scoped fuzzy match found 0 rows');
+          }
+        } else {
+          console.log('No province available or no jurisdiction candidates for fuzzy fallback');
+        }
+      }
+
+      // Global fallback: if still nothing, scan a bounded set of incident_details and normalize
+      if (matchingDetails.length === 0) {
+        console.log('No matches after province-scoped attempt — trying global normalized scan (bounded)');
+        const allCandidates = await db.incident_details.findMany({
+          select: { incident_id: true, city_municipality: true, province: true },
+          take: 5000,
+        });
+
+        const candNorms = candidates.map(normalize);
+        const matchedGlobal = allCandidates.filter((d: any) => {
+          const cmNorm = normalize(d.city_municipality);
+          return candNorms.some((cn: string) => cn === cmNorm || cmNorm.includes(cn) || cn.includes(cmNorm));
+        });
+
+        if (matchedGlobal.length > 0) {
+          matchingDetails = matchedGlobal;
+          console.log(`Global normalized scan found ${matchedGlobal.length} detail rows`);
+        } else {
+          console.log('Global normalized scan found 0 rows');
+        }
+      }
+
+      const incidentIds = matchingDetails.map((d: any) => d.incident_id).filter(Boolean);
+      if (incidentIds.length === 0) {
+        console.log(`No incidents found for resolved municipality candidates: ${JSON.stringify(candidates)}`);
+        return Response.json([]);
+      }
+
+      incidents = await db.incident.findMany({
+        where: { id: { in: incidentIds } },
+        include: {
+          account_incident_created_byToaccount: {
+            include: {
+              profile: true,
+              user_level: true
+            }
+          }
+        },
+        orderBy: { reported_datetime: 'desc' },
+      });
+    } else {
+      // Non-LGU: fetch all incidents
+      incidents = await db.incident.findMany({
+        where: {},
+        include: {
+          account_incident_created_byToaccount: {
+            include: {
+              profile: true,
+              user_level: true
+            }
+          }
+        },
+        orderBy: { reported_datetime: 'desc' },
+      });
+    }
 
     // Get incident details for all incidents
     const incidentIds = incidents.map((incident: any) => incident.id);

@@ -70,6 +70,32 @@ export default async function ProfilePage() {
               </div>
             </CardContent>
           </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Location</CardTitle>
+              <CardDescription>Your current jurisdiction/location information</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2 text-sm text-gray-900">
+                <div>
+                  <label className="text-xs text-gray-500">Region</label>
+                  <div className="mt-1">{profile.region || 'Not set'}</div>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500">Province</label>
+                  <div className="mt-1">{profile.province || 'Not set'}</div>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500">City / Municipality</label>
+                  <div className="mt-1">{profile.city || (profile as any).city_municipality || 'Not set'}</div>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500">Barangay</label>
+                  <div className="mt-1">{profile.barangay || 'Not set'}</div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>
