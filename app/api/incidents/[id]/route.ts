@@ -35,12 +35,85 @@ export async function PUT(request: NextRequest) {
       return { name: key }
     }
 
+  // If validation_decision is provided we may want to also force the related
+  // incident_details.detail_status so the UI counts and filters show the
+  // updated validation state. We'll record this intent here and apply it to
+  // detailData later (after we resolve detailId).
+  let forcedDetailStatus: string | undefined = undefined
+
     // Update incident-level fields when provided
     const incidentUpdate: any = {}
     if (body.incident_name !== undefined) incidentUpdate.incident_name = body.incident_name
     if (body.disaster_type !== undefined) incidentUpdate.disaster_type = body.disaster_type
     if (body.category !== undefined) incidentUpdate.category = body.category
     if (body.region !== undefined) incidentUpdate.region = body.region ? buildRegionObject(body.region, body.region_name) : undefined
+    // Persist report_type when provided
+    if (body.report_type !== undefined) incidentUpdate.report_type = body.report_type
+
+    // Handle validation decision (accept/reject)
+    if (body.validation_decision !== undefined) {
+      const decision = String(body.validation_decision || '').toLowerCase()
+
+      // Only allow specific roles to validate. Include common variants used in the app
+      // so roles like Field Officer (FO), Regional, National, Admin, Validator, etc. are accepted.
+      const position = (session.user?.userLevel?.position || '').toString().toLowerCase()
+      const allowedRoles = [
+        'lgu',
+        'admin',
+        'validator',
+        'moderator',
+        'field',
+        'fo',
+        'field officer',
+        'regional',
+        'national',
+        'super admin',
+        'superadmin',
+        'co',
+        'central'
+      ]
+      const allowed = allowedRoles.some(r => position.includes(r))
+      if (!allowed) {
+        return NextResponse.json({ error: 'Forbidden: insufficient privileges to validate' }, { status: 403 })
+      }
+
+      // require comments for rejection
+      if (decision === 'rejected' && !(body.validation_comments && String(body.validation_comments).trim())) {
+        return NextResponse.json({ error: 'Validation comments are required when rejecting a report' }, { status: 400 })
+      }
+
+      // Read existing validation thread
+      const existing = await db.incident.findUnique({ where: { id: incidentId }, select: { validation_thread: true } })
+      const prevThread = Array.isArray(existing?.validation_thread) ? existing!.validation_thread : []
+
+      const entry = {
+        by: {
+          id: session.user.id,
+          name: session.user.name || session.user.email || '',
+          role: session.user?.userLevel?.position || ''
+        },
+        decision: decision === 'accepted' ? 'Accepted' : 'Rejected',
+        comments: body.validation_comments || null,
+        at: new Date().toISOString()
+      }
+
+      const newThread = [...prevThread, entry]
+
+      incidentUpdate.validation_thread = newThread
+      incidentUpdate.validated_by = session.user.id
+      incidentUpdate.validated_at = new Date()
+      incidentUpdate.validation_comments = body.validation_comments || null
+      incidentUpdate.incident_status = decision === 'accepted' ? 'validated' : 'rejected'
+      // When a Field Officer or other allowed validator accepts a report,
+      // mark the incident overall_status as Active so it appears in active lists.
+      if (decision === 'accepted') {
+        incidentUpdate.overall_status = 'Active'
+      }
+
+  // Also mark the detail row(s) as validated/rejected so counts and detail_status
+  // reflect the validation decision in the UI and downstream queries.
+  forcedDetailStatus = decision === 'accepted' ? 'validated' : 'rejected'
+    }
 
     if (Object.keys(incidentUpdate).length > 0) {
       await db.incident.update({ where: { id: incidentId }, data: incidentUpdate })
@@ -53,8 +126,12 @@ export async function PUT(request: NextRequest) {
       detailId = existing?.id || null
     }
 
-    // Prepare detail update data
-    const detailData: any = {}
+  // If a validation decision was made and no explicit detail_status was provided
+  // by the client, we should apply the forcedDetailStatus to the detail update
+  // so UI counts/presentation are consistent after validation.
+
+  // Prepare detail update data
+  const detailData: any = {}
   if (body.region_name !== undefined) detailData.region = buildRegionObject(body.region, body.region_name)?.name || body.region_name
     if (body.province_name !== undefined) detailData.province = body.province_name
     if (body.city_name !== undefined) detailData.city_municipality = body.city_name
@@ -67,8 +144,18 @@ export async function PUT(request: NextRequest) {
     if (body.detail_status !== undefined) detailData.detail_status = body.detail_status
     if (body.date_of_occurrence !== undefined) detailData.reported_datetime = body.date_of_occurrence
 
+    if (forcedDetailStatus) {
+      // If client didn't explicitly set detail_status, use the forced one
+      if (detailData.detail_status === undefined) {
+        detailData.detail_status = forcedDetailStatus
+      }
+    }
+
     if (detailId && Object.keys(detailData).length > 0) {
       await db.incident_details.update({ where: { id: detailId }, data: detailData })
+    } else if (!detailId && forcedDetailStatus) {
+      // No single detail resolved: apply status to all details for the incident
+      await db.incident_details.updateMany({ where: { incident_id: incidentId }, data: { detail_status: forcedDetailStatus } })
     }
 
     // Damaged houses assessment

@@ -11,15 +11,15 @@ export async function GET(request: NextRequest) {
     }
     console.log('Fetching incidents for user:', session.user.id);
 
-    // Determine if user is an LGU user (use typed session.user.userLevel)
-    const position = (session.user?.userLevel?.position || '').toString().toLowerCase();
-    const isLGU = position === 'lgu' || position.includes('lgu') || position.includes('local');
+  // Determine user role and simple flags
+  const position = (session.user?.userLevel?.position || '').toString().toLowerCase();
+  const isLGU = position === 'lgu' || position.includes('lgu') || position.includes('local');
+  const isFO = position === 'fo' || position.includes('field') || position.includes('fo');
 
-    // For LGU users we will resolve jurisdiction candidates from profile/session and
-    // try multiple matching strategies (case-insensitive DB queries per candidate,
-    // then province-scoped fuzzy JS matching). This tolerates formatting differences.
-    let incidents: any[] = [];
-    if (isLGU) {
+  // For role-specific filtering we will resolve jurisdiction candidates from profile/session
+  // and try matching strategies against incident_details to find incident IDs in-scope.
+  let incidents: any[] = [];
+  if (isLGU) {
       // Resolve profile either from session.profileId or session.user.profile if present
       let profile: any = null;
       if (session.user.profileId) {
@@ -136,8 +136,96 @@ export async function GET(request: NextRequest) {
         },
         orderBy: { reported_datetime: 'desc' },
       });
+    } else if (isFO) {
+      // Field Office users: restrict incidents to those within the FO region
+      // Resolve profile region from session or embedded profile
+      let profile: any = null;
+      if (session.user.profileId) {
+        profile = await db.profile.findUnique({ where: { id: session.user.profileId } });
+      } else if ((session.user as any).profile) {
+        profile = (session.user as any).profile;
+      }
+
+      if (!profile) {
+        console.warn('FO user missing profile information in session; returning empty list.');
+        return NextResponse.json([]);
+      }
+
+      // Candidate region strings to match against incident_details.region (stored as formatted name string)
+      const candidates = [
+        profile.region,
+        profile.region_name,
+        profile.region?.toString?.(),
+        profile.region_name?.toString?.(),
+      ].filter(Boolean).map((s: any) => (s || '').toString().trim());
+
+      if (candidates.length === 0) {
+        console.log('FO user has no region candidates; returning empty list');
+        return NextResponse.json([]);
+      }
+
+      // Try direct DB matches per candidate on incident_details.region
+      let matchingDetails: any[] = [];
+      for (const cand of candidates) {
+        if (!cand) continue;
+        console.log(`Trying FO region candidate: '${cand}'`);
+        matchingDetails = await db.incident_details.findMany({
+          where: {
+            OR: [
+              { region: { equals: cand, mode: 'insensitive' } },
+              { region: { contains: cand, mode: 'insensitive' } },
+            ],
+          },
+          select: { incident_id: true, region: true },
+          take: 2000,
+        });
+        if (matchingDetails.length > 0) {
+          console.log(`Found ${matchingDetails.length} direct region matches for candidate '${cand}'`);
+          break;
+        }
+      }
+
+      // Global fallback: bounded normalized scan
+      if (matchingDetails.length === 0) {
+        console.log('No direct FO region matches — trying global normalized scan (bounded)');
+        const allCandidates = await db.incident_details.findMany({
+          select: { incident_id: true, region: true },
+          take: 5000,
+        });
+        const normalize = (s: any) => (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const candNorms = candidates.map(normalize);
+        const matchedGlobal = allCandidates.filter((d: any) => {
+          const rNorm = normalize(d.region || '');
+          return candNorms.some((cn: string) => cn === rNorm || rNorm.includes(cn) || cn.includes(rNorm));
+        });
+        if (matchedGlobal.length > 0) {
+          matchingDetails = matchedGlobal;
+          console.log(`Global normalized scan found ${matchedGlobal.length} detail rows for FO region`);
+        } else {
+          console.log('Global normalized scan found 0 rows for FO region');
+        }
+      }
+
+      const incidentIds = matchingDetails.map((d: any) => d.incident_id).filter(Boolean);
+      if (incidentIds.length === 0) {
+        console.log(`No incidents found for FO region candidates: ${JSON.stringify(candidates)}`);
+        return NextResponse.json([]);
+      }
+
+      incidents = await db.incident.findMany({
+        where: { id: { in: incidentIds } },
+        include: {
+          account_incident_created_byToaccount: {
+            include: {
+              profile: true,
+              user_level: true
+            }
+          }
+        },
+        orderBy: { reported_datetime: 'desc' },
+      });
     } else {
-      // Non-LGU: fetch all incidents
+      // Non-LGU/FO: fetch all incidents
       incidents = await db.incident.findMany({
         where: {},
         include: {
