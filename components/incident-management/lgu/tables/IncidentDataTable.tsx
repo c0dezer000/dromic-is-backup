@@ -14,6 +14,7 @@ interface Incident {
   disaster_type: string;
   category: string;
   overall_status: string;
+  report_type?: string;
   reported_datetime: string;
   region: string;
   created_by_name: string;
@@ -54,17 +55,22 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
     }
   }, [isGenerating])
   const handleDeleteIncident = async (incidentId: string) => {
-    if (!confirm('Are you sure you want to delete this incident? This action cannot be undone.')) {
-      return;
-    }
+    // show confirmation modal handled elsewhere via setToDeleteId
+    setToDeleteId(incidentId)
+  };
 
+  const [toDeleteId, setToDeleteId] = useState<string | null>(null)
+
+  const confirmDelete = async () => {
+    if (!toDeleteId) return
     try {
-      const response = await fetch(`/api/incidents?id=${incidentId}`, {
+      const response = await fetch(`/api/incidents?id=${toDeleteId}`, {
         method: 'DELETE',
       });
 
       if (response.ok) {
         toast.success('Incident deleted successfully')
+        setToDeleteId(null)
         onRefresh?.(); // Refresh the incidents list
       } else {
         const error = await response.json();
@@ -74,7 +80,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
       console.error('Error deleting incident:', error);
       toast.error('An error occurred while deleting the incident');
     }
-  };
+  }
   return (
     <div className="space-y-4">
       {incidents.map((incident) => {
@@ -173,6 +179,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
                   {incident.reported_datetime ? new Date(incident.reported_datetime).toLocaleDateString() : 'Unknown Date'}
                 </span>
                 <Badge variant="outline">{incident.disaster_type || 'Unknown Type'}</Badge>
+                <Badge variant="outline">{incident.report_type || 'Unknown Report'}</Badge>
                 <Badge variant="outline">{incident.overall_status || 'Unknown Status'}</Badge>
               </div>
               <div className="text-sm text-gray-600">
@@ -206,6 +213,20 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
             <div>
               <p className="font-medium">Generating report...</p>
               <p className="text-sm text-gray-500">Please wait. Don’t close or navigate away.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirmation modal */}
+      {toDeleteId && (
+        <div className="fixed inset-0 z-[1100] bg-black/50 flex items-center justify-center">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md shadow-lg">
+            <h3 className="text-lg font-semibold mb-2">Confirm delete</h3>
+            <p className="text-sm text-gray-600 mb-4">Are you sure you want to delete this incident? This action cannot be undone.</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setToDeleteId(null)}>Cancel</Button>
+              <Button className="bg-red-600 hover:bg-red-700 text-white" onClick={confirmDelete}>Delete</Button>
             </div>
           </div>
         </div>
