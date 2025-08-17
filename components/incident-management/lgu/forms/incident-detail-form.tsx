@@ -201,6 +201,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
           affected_individuals: Number.parseInt(formData.affected_individuals) || 0,
           partially_damaged: Number.parseInt(formData.partially_damaged) || 0,
           totally_damaged: Number.parseInt(formData.totally_damaged) || 0,
+            families_4ps: Number.parseInt(formData.families_4ps) || 0,
           // Send date of occurrence (user may select a future date)
           date_of_occurrence: formData.date_of_occurrence || undefined,
         }),

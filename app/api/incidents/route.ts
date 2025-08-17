@@ -268,6 +268,8 @@ export async function POST(request: NextRequest) {
     const incidentId = crypto.randomUUID();
     const incident = await db.incident.create({
       data: {
+  // ensure report_type is set at creation to avoid extra update
+  report_type: body.report_type || 'INITIAL',
         id: incidentId,
         incident_name: body.incident_name || 'New Incident',
         disaster_type: body.disaster_type || 'Other',
