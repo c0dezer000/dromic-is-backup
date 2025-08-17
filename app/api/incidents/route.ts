@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getRegionFullName } from '@/lib/constants/regions';
 
 export async function GET(request: NextRequest) {
   try {
@@ -193,11 +194,11 @@ export async function GET(request: NextRequest) {
       const total_affected_individuals = details.reduce((sum: number, d: any) => sum + (d.affected_individuals || 0), 0);
 
       // Location normalization
-      function normalizeLocation(loc: any) {
+      function normalizeLocation(loc: any, preferObjectForRegion = false) {
         if (!loc) return '';
         if (typeof loc === 'string') return loc;
-        if (Array.isArray(loc)) return loc[0]?.name || '';
-        if (typeof loc === 'object' && 'name' in loc) return loc.name;
+        if (Array.isArray(loc)) return preferObjectForRegion ? loc[0] : loc[0]?.name || '';
+        if (typeof loc === 'object' && 'name' in loc) return preferObjectForRegion ? loc : loc.name;
         return JSON.stringify(loc);
       }
 
@@ -218,7 +219,8 @@ export async function GET(request: NextRequest) {
   pending_details: details.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
         total_affected_families,
         total_affected_individuals,
-        region: normalizeLocation(incident.region),
+  // Return incident.region as an object { name: 'Region I (Ilocos Region)' } when stored that way
+  region: normalizeLocation(incident.region, true),
         province: normalizeLocation(incident.province),
         city_municipality: normalizeLocation(incident.city_municipality),
         barangay: normalizeLocation(incident.barangay),
@@ -264,12 +266,21 @@ export async function POST(request: NextRequest) {
     const now = new Date();
     const reportedDate = dateOfOccurrence || now;
 
+    // Helper to build region object with formatted name: "Region I (Ilocos Region)"
+    const buildRegionObject = (region?: string, region_name?: string) => {
+      const key = region || region_name;
+      if (!key) return undefined;
+      const full = getRegionFullName(key as any);
+      if (full && full !== key) return { name: `${key} (${full})` };
+      return { name: key };
+    };
+
     // Create new incident first
     const incidentId = crypto.randomUUID();
     const incident = await db.incident.create({
       data: {
-  // ensure report_type is set at creation to avoid extra update
-  report_type: body.report_type || 'INITIAL',
+        // ensure report_type is set at creation to avoid extra update
+        report_type: body.report_type || 'INITIAL',
         id: incidentId,
         incident_name: body.incident_name || 'New Incident',
         disaster_type: body.disaster_type || 'Other',
@@ -279,24 +290,23 @@ export async function POST(request: NextRequest) {
         summary: body.summary || '',
         created_by: session.user.id,
         created_at: now,
-        // Prefer human-readable names when available (sent as region_name, province_name, etc.)
-        region: body.region ? { 
-          code: body.region,
-          name: body.region_name || body.region
-        } : undefined,
+        // Persist region as an object with a `name` property formatted like: "Region I (Ilocos Region)"
+        region: buildRegionObject(body.region, body.region_name),
+        // Persist subcategory on incident level as well (client uses 'subcategory')
+        sub_category: body.subcategory || null,
       }
     });
 
-    // Create corresponding incident_details record with the actual data
-    const incidentDetail = await db.incident_details.create({
-      data: {
-        id: crypto.randomUUID(),
-        incident_id: incidentId,
-        // Store human-readable names where provided, else fall back to codes
-        region: body.region_name || body.region || null,
-        province: body.province_name || body.province || null,
-        city_municipality: body.city_name || body.city || null,
-        barangay: body.barangay_name || body.barangay || null,
+      // Create corresponding incident_details record with the actual data
+      const incidentDetail = await db.incident_details.create({
+        data: {
+          id: crypto.randomUUID(),
+          incident_id: incidentId,
+    // Store region as string in incident_details (schema uses string for details). Use the formatted name when possible.
+    region: (buildRegionObject(body.region, body.region_name)?.name) || null,
+          province: body.province_name || body.province || null,
+          city_municipality: body.city_name || body.city || null,
+          barangay: body.barangay_name || body.barangay || null,
         affected_families: body.affected_families || 0,
         affected_individuals: body.affected_individuals || 0,
         families_4ps: body.families_4ps || 0,

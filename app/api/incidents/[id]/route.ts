@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { getRegionFullName } from '@/lib/constants/regions'
 
 function extractIdFromRequest(request: NextRequest) {
   try {
@@ -25,12 +26,21 @@ export async function PUT(request: NextRequest) {
 
     const body = await request.json()
 
+    // Helper to build formatted region string/object
+    const buildRegionObject = (region?: string, region_name?: string) => {
+      const key = region || region_name
+      if (!key) return undefined
+      const full = getRegionFullName(key as any)
+      if (full && full !== key) return { name: `${key} (${full})` }
+      return { name: key }
+    }
+
     // Update incident-level fields when provided
     const incidentUpdate: any = {}
     if (body.incident_name !== undefined) incidentUpdate.incident_name = body.incident_name
     if (body.disaster_type !== undefined) incidentUpdate.disaster_type = body.disaster_type
     if (body.category !== undefined) incidentUpdate.category = body.category
-    if (body.region !== undefined) incidentUpdate.region = body.region ? { code: body.region, name: body.region_name || body.region } : undefined
+    if (body.region !== undefined) incidentUpdate.region = body.region ? buildRegionObject(body.region, body.region_name) : undefined
 
     if (Object.keys(incidentUpdate).length > 0) {
       await db.incident.update({ where: { id: incidentId }, data: incidentUpdate })
@@ -45,7 +55,7 @@ export async function PUT(request: NextRequest) {
 
     // Prepare detail update data
     const detailData: any = {}
-    if (body.region_name !== undefined) detailData.region = body.region_name
+  if (body.region_name !== undefined) detailData.region = buildRegionObject(body.region, body.region_name)?.name || body.region_name
     if (body.province_name !== undefined) detailData.province = body.province_name
     if (body.city_name !== undefined) detailData.city_municipality = body.city_name
     if (body.barangay_name !== undefined) detailData.barangay = body.barangay_name
@@ -98,11 +108,11 @@ export async function PUT(request: NextRequest) {
     const created_by_office = createdBy?.user_level?.position || 'Unknown'
 
     function normalizeLocation(loc: any) {
-      if (!loc) return ''
-      if (typeof loc === 'string') return loc
-      if (Array.isArray(loc)) return loc[0]?.name || ''
-      if (typeof loc === 'object' && 'name' in loc) return loc.name
-      return JSON.stringify(loc)
+  if (!loc) return ''
+  if (typeof loc === 'string') return loc
+  if (Array.isArray(loc)) return loc[0]?.name || ''
+  if (typeof loc === 'object' && 'name' in loc) return loc.name
+  return JSON.stringify(loc)
     }
 
     const out = {
@@ -113,7 +123,8 @@ export async function PUT(request: NextRequest) {
       pending_details: detailsMerged.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
       total_affected_families: detailsMerged.reduce((s: number, dd: any) => s + (dd.affected_families || 0), 0),
       total_affected_individuals: detailsMerged.reduce((s: number, dd: any) => s + (dd.affected_individuals || 0), 0),
-      region: normalizeLocation(incident?.region),
+  // Return incident.region object as-is if it contains a `name` property.
+  region: (typeof incident?.region === 'object' && incident?.region?.name) ? incident.region : normalizeLocation(incident?.region),
       province: normalizeLocation(incident?.province),
       city_municipality: normalizeLocation(incident?.city_municipality),
       barangay: normalizeLocation(incident?.barangay),

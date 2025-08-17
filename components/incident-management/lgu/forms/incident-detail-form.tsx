@@ -181,15 +181,15 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
+  body: JSON.stringify({
           incident_name: formData.incident_name || `${formData.disaster_type || 'Incident'} - ${formData.city_municipality}`,
           disaster_type: formData.disaster_type || 'Other',
           category: formData.category || 'Other',
           subcategory: formData.subcategory || 'Other',
           detail_status: status,
           summary: formData.summary,
-          // send codes and human-readable names
-          region: formData.region,
+          // send human-readable region name only
+          region: region_name || formData.region,
           region_name,
           province: formData.province,
           province_name,
