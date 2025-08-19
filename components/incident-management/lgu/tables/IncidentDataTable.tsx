@@ -262,6 +262,24 @@ function IncidentInlineViewer({
   const [filteredCities, setFilteredCities] = useState<any[]>([])
   const [filteredBarangays, setFilteredBarangays] = useState<any[]>([])
 
+  // Utility: determine if a detail row is effectively empty (no location, counts 0, no summary)
+  const isBlank = (v: any) => v == null || String(v).trim() === ''
+  const isDetailEmpty = (det: any) => {
+    if (!det) return true
+    // Require barangay to consider a row as filled (this is an "Affected Barangay" block)
+    const missingBarangay = isBlank(det.barangay)
+    const zeroNums = Number(det.affected_families || 0) === 0
+      && Number(det.affected_individuals || 0) === 0
+      && Number(det.families_4ps || 0) === 0
+      && Number(det.partially_damaged || 0) === 0
+      && Number(det.totally_damaged || 0) === 0
+    const noSummary = isBlank(det.summary)
+    // Consider empty if no barangay and no other meaningful content
+    return missingBarangay && zeroNums && noSummary
+  }
+  // For rendering: show temp rows even if empty so the user can start filling them
+  const isRenderableDetail = (det: any) => !isDetailEmpty(det) || !!det._temp
+
   useEffect(() => {
     let mounted = true
     setLoading(true)
@@ -273,14 +291,9 @@ function IncidentInlineViewer({
       fetch('/data/psgc_provinces_1q23.json').then(r => r.json()).catch(() => []),
       fetch('/data/psgc_cities_1q23.json').then(r => r.json()).catch(() => []),
       fetch('/data/psgc_barangays_1q23.json').then(r => r.json()).catch(() => []),
-      fetch(`/api/incidents`).then(async (r) => {
+      fetch(`/api/incidents/${incidentId}`).then(async (r) => {
         const json = await r.json()
         if (!r.ok) throw new Error(json?.error || 'Failed to load')
-        // Find the incident in the array response
-        if (Array.isArray(json)) {
-          const found = json.find((it: any) => it.id === incidentId)
-          return found || null
-        }
         return json
       })
     ])
@@ -291,42 +304,22 @@ function IncidentInlineViewer({
       setCities(cityData)
       setBarangays(barangayData)
 
-      // Normalize incoming incident data so the viewer always has an incident_details[0]
+      // Clone incident data
       const normalized: any = incidentData ? JSON.parse(JSON.stringify(incidentData)) : { incident_details: [] }
 
-      // If there are no detail rows, create a synthetic one from incident-level fields
-      if (!Array.isArray(normalized.incident_details) || normalized.incident_details.length === 0) {
-        normalized.incident_details = [
-          {
-            id: undefined,
-            region: normalized.region || (normalized.region_name || '') || '',
-            province: normalized.province || (normalized.province_name || '') || '',
-            city_municipality: normalized.city_municipality || (normalized.city_name || normalized.city) || '',
-            barangay: normalized.barangay || (normalized.barangay_name || '') || '',
-            affected_families: 0,
-            affected_individuals: 0,
-            families_4ps: 0,
-            partially_damaged: 0,
-            totally_damaged: 0,
-            detail_status: normalized.detail_status || '',
-            summary: normalized.summary || '',
-            reported_datetime: normalized.reported_datetime || null,
-            disaster_type: normalized.disaster_type || '',
-            category: normalized.category || '',
-            sub_category: normalized.sub_category || normalized.subcategory || '',
-          }
-        ]
-      } else {
-        // Ensure existing detail has sub_category populated from incident-level if missing
+      // If there are details, enrich the first one from incident-level fields when missing
+      if (Array.isArray(normalized.incident_details) && normalized.incident_details.length > 0) {
         const first = normalized.incident_details[0]
-        if (!first.sub_category) {
-          first.sub_category = first.sub_category || first.subcategory || normalized.sub_category || normalized.subcategory || ''
+        if (first) {
+          if (!first.sub_category) {
+            first.sub_category = first.sub_category || first.subcategory || normalized.sub_category || normalized.subcategory || ''
+          }
+          // Fill missing location pieces on detail from incident-level fields and any *_name fields.
+          first.region = first.region || first.region_name || normalized.region || normalized.region_name || ''
+          first.province = first.province || first.province_name || normalized.province || normalized.province_name || ''
+          first.city_municipality = first.city_municipality || first.city_name || normalized.city_municipality || normalized.city || normalized.city_name || ''
+          first.barangay = first.barangay || first.barangay_name || normalized.barangay || normalized.barangay_name || ''
         }
-        // Fill missing location pieces on detail from incident-level fields
-        first.region = first.region || normalized.region || ''
-        first.province = first.province || normalized.province || ''
-        first.city_municipality = first.city_municipality || normalized.city_municipality || normalized.city || ''
-        first.barangay = first.barangay || normalized.barangay || ''
       }
 
       // Ensure incident-level sub_category is present for the incident object used by the form
@@ -334,84 +327,101 @@ function IncidentInlineViewer({
 
       setData(normalized)
 
-      // Normalize location fields to PSGC codes where possible so selects bind correctly.
-      const detail = normalized.incident_details[0]
+  // Helper to extract a usable string from different API shapes: code string, name string, or {code,name} object
+  const extractVal = (val: any) => {
+        if (val == null) return ''
+        if (typeof val === 'string' || typeof val === 'number') return String(val).trim()
+        if (typeof val === 'object') {
+          if (val.code) return String(val.code).trim()
+          if (val.name) return String(val.name).trim()
+          try { return JSON.stringify(val) } catch { return '' }
+        }
+        return String(val).trim()
+      }
 
-      // Helper: find region code by name or code
-      const findRegionCode = (val: string) => {
-        if (!val) return ''
-        const byCode = regionData.find((r: any) => r.code === val)
+      const findRegionCode = (val: any) => {
+        const v = extractVal(val)
+        if (!v) return ''
+        const byCode = regionData.find((r: any) => r.code === v)
         if (byCode) return byCode.code
-        const byName = regionData.find((r: any) => r.name.toLowerCase() === val.toString().toLowerCase())
+        const byName = regionData.find((r: any) => r.name.toLowerCase() === v.toLowerCase())
         if (byName) return byName.code
         return ''
       }
 
-      const findProvinceCode = (val: string, regionCode?: string) => {
-        if (!val) return ''
-        const byCode = provinceData.find((p: any) => p.code === val)
+  const findProvinceCode = (val: any, regionCode?: string) => {
+        const v = extractVal(val)
+        if (!v) return ''
+        const byCode = provinceData.find((p: any) => p.code === v)
         if (byCode) return byCode.code
-        // try by name; if regionCode provided, prefer provinces in that region
-        const byName = provinceData.find((p: any) => (regionCode ? p.region === regionCode : true) && p.name.toLowerCase() === val.toString().toLowerCase())
+        const byName = provinceData.find((p: any) => (regionCode ? p.region === regionCode : true) && p.name.toLowerCase() === v.toLowerCase())
         if (byName) return byName.code
         return ''
       }
 
-      const findCityCode = (val: string, provinceCode?: string) => {
-        if (!val) return ''
-        const byCode = cityData.find((c: any) => c.code === val)
+  const findCityCode = (val: any, provinceCode?: string) => {
+        const v = extractVal(val)
+        if (!v) return ''
+        const byCode = cityData.find((c: any) => c.code === v)
         if (byCode) return byCode.code
-        const byName = cityData.find((c: any) => (provinceCode ? c.province === provinceCode : true) && c.name.toLowerCase() === val.toString().toLowerCase())
+        const byName = cityData.find((c: any) => (provinceCode ? c.province === provinceCode : true) && c.name.toLowerCase() === v.toLowerCase())
         if (byName) return byName.code
         return ''
       }
 
-      const findBarangayCode = (val: string, cityCode?: string) => {
-        if (!val) return ''
-        const byCode = barangayData.find((b: any) => b.code === val)
+      const findBarangayCode = (val: any, cityCode?: string) => {
+        const v = extractVal(val)
+        if (!v) return ''
+        const byCode = barangayData.find((b: any) => b.code === v)
         if (byCode) return byCode.code
-        const byName = barangayData.find((b: any) => (cityCode ? b.city === cityCode : true) && b.name.toLowerCase() === val.toString().toLowerCase())
+        const byName = barangayData.find((b: any) => (cityCode ? b.city === cityCode : true) && b.name.toString().trim().toLowerCase() === v.toLowerCase())
         if (byName) return byName.code
         return ''
       }
 
-      // Normalize detail.region -> code
-      const regionCode = findRegionCode(detail.region || '')
-      if (regionCode) {
-        detail.region = regionCode
+  // Normalize ALL details to PSGC codes so selects bind and display correctly.
+  (normalized.incident_details || []).forEach((detail: any) => {
+        // derive codes in correct order; also allow deriving parents from children when missing
+        let regionCode = findRegionCode(detail.region || detail.region_name || normalized.region || normalized.region_name || '')
+        let provinceCode = findProvinceCode(detail.province || detail.province_name || '', regionCode)
+        let cityCode = findCityCode(detail.city_municipality || detail.city_name || detail.city || '', provinceCode)
+        let barangayCode = findBarangayCode(detail.barangay || detail.barangay_name || '', cityCode)
+
+        // Backfill parents from children if still missing
+        if (!cityCode && barangayCode) {
+          const br = barangayData.find((b: any) => b.code === barangayCode)
+          if (br) cityCode = br.city
+        }
+        if (!provinceCode && cityCode) {
+          const ct = cityData.find((c: any) => c.code === cityCode)
+          if (ct) provinceCode = ct.province
+        }
+        if (!regionCode && provinceCode) {
+          const pv = provinceData.find((p: any) => p.code === provinceCode)
+          if (pv) regionCode = pv.region
+        }
+
+  // Assign resolved codes; if unresolved, clear to '' so the row counts as empty
+  detail.region = regionCode || ''
+  detail.province = provinceCode || ''
+  detail.city_municipality = cityCode || ''
+  detail.barangay = barangayCode || ''
+      })
+
+      // Seed filtered lists using the first non-empty detail, if any
+      const firstNonEmpty = (normalized.incident_details || []).find((det: any) => !isDetailEmpty(det))
+      if (firstNonEmpty) {
+        if (firstNonEmpty.region) setFilteredProvinces(provinceData.filter((p: any) => p.region === firstNonEmpty.region))
+        if (firstNonEmpty.province) setFilteredCities(cityData.filter((c: any) => c.province === firstNonEmpty.province))
+        if (firstNonEmpty.city_municipality) setFilteredBarangays(barangayData.filter((b: any) => b.city === firstNonEmpty.city_municipality))
+      } else {
+        setFilteredProvinces([])
+        setFilteredCities([])
+        setFilteredBarangays([])
       }
 
-      // Normalize province
-      const provinceCode = findProvinceCode(detail.province || '', regionCode)
-      if (provinceCode) {
-        detail.province = provinceCode
-      }
-
-      // Normalize city
-      const cityCode = findCityCode(detail.city_municipality || '', provinceCode)
-      if (cityCode) {
-        detail.city_municipality = cityCode
-      }
-
-      // Normalize barangay
-      const barangayCode = findBarangayCode(detail.barangay || '', cityCode)
-      if (barangayCode) {
-        detail.barangay = barangayCode
-      }
-
-      // Now set filtered lists using normalized codes
-      if (detail?.region) {
-        const matchedProvinces = provinceData.filter((p: any) => p.region === detail.region)
-        setFilteredProvinces(matchedProvinces)
-      }
-      if (detail?.province) {
-        const matchedCities = cityData.filter((c: any) => c.province === detail.province)
-        setFilteredCities(matchedCities)
-      }
-      if (detail?.city_municipality) {
-        const matchedBarangays = barangayData.filter((b: any) => b.city === detail.city_municipality)
-        setFilteredBarangays(matchedBarangays)
-      }
+      // commit normalized data
+      setData(normalized)
     })
     .catch((e) => {
       if (!mounted) return
@@ -468,58 +478,50 @@ function IncidentInlineViewer({
     if (!data) return
     setSaving(true)
     try {
-      const firstDetail = data.incident_details?.[0] || {}
-      
-      // Get human-readable names from location data
-      const regionName = regions.find(r => r.code === firstDetail.region)?.name || firstDetail.region || ''
-      const provinceName = provinces.find(p => p.code === firstDetail.province)?.name || firstDetail.province || ''
-      const cityName = cities.find(c => c.code === firstDetail.city_municipality)?.name || firstDetail.city_municipality || ''
-      const barangayName = barangays.find(b => b.code === firstDetail.barangay)?.name || firstDetail.barangay || ''
-
+      const d = data
       const payload: any = {
-        incident_name: data.incident_name,
-        disaster_type: data.disaster_type,
-  category: data.category,
-  sub_category: data.sub_category || data.subcategory || null,
+        incident_name: d.incident_name,
+        disaster_type: d.disaster_type,
+        category: d.category,
+        sub_category: d.sub_category || d.subcategory || null,
+        report_type: d.report_type,
+        validation_decision: d.validation_decision,
+        validation_comments: d.validation_comments,
       }
 
-      if (firstDetail.id) payload.detailId = firstDetail.id
+      // Map non-empty incident_details into payload.incident_details
+      const details = (d.incident_details || [])
+        .filter((det: any) => !isDetailEmpty(det))
+        .map((det: any) => {
+        const regionName = regions.find((r: any) => r.code === det.region)?.name || det.region || ''
+        const provinceName = provinces.find((p: any) => p.code === det.province)?.name || det.province || ''
+        const cityName = cities.find((c: any) => c.code === det.city_municipality)?.name || det.city_municipality || ''
+        const barangayName = barangays.find((b: any) => b.code === det.barangay)?.name || det.barangay || ''
 
-  // Location fields - send human-readable names for region to avoid persisting codes
-  // Do NOT send `region` (code) at incident-level — sending `region` causes
-  // the backend to prefer the code when building the stored region object.
-  // Instead send `region_name` which the API uses to set the readable name.
-  payload.region_name = regionName || (typeof data.region === 'string' ? data.region : '')
-  payload.province = firstDetail.province || (data.province && (data.province.code || data.province)) || ''
-  payload.province_name = provinceName || (typeof data.province === 'string' ? data.province : '')
-  payload.city = firstDetail.city_municipality || (data.city_municipality || data.city) || ''
-  payload.city_name = cityName || (typeof data.city_municipality === 'string' ? data.city_municipality : '')
-  payload.city_municipality = cityName || payload.city
-  payload.barangay = firstDetail.barangay || (data.barangay || '')
-  payload.barangay_name = barangayName || (typeof data.barangay === 'string' ? data.barangay : '')
+        return {
+          id: det.id,
+          region_name: regionName,
+          province: det.province || '',
+          province_name: provinceName,
+          city: det.city_municipality || '',
+          city_name: cityName,
+          city_municipality: det.city_municipality || '',
+          barangay: det.barangay || '',
+          barangay_name: barangayName,
+          affected_families: Number(det.affected_families || 0),
+          affected_individuals: Number(det.affected_individuals || 0),
+          families_4ps: Number(det.families_4ps || 0),
+          partially_damaged: Number(det.partially_damaged || 0),
+          totally_damaged: Number(det.totally_damaged || 0),
+          detail_status: det.detail_status || '',
+          summary: det.summary || '',
+          reported_datetime: det.reported_datetime || null,
+          disaster_type: det.disaster_type || d.disaster_type || '',
+          sub_category: det.sub_category || d.sub_category || '',
+        }
+      })
 
-      // Affected population
-      payload.affected_families = Number(firstDetail.affected_families || 0)
-      payload.affected_individuals = Number(firstDetail.affected_individuals || 0)
-      payload.families_4ps = Number(firstDetail.families_4ps || 0)
-
-      // Damaged houses
-      payload.partially_damaged = Number(firstDetail.partially_damaged || 0)
-      payload.totally_damaged = Number(firstDetail.totally_damaged || 0)
-
-      payload.detail_status = firstDetail.detail_status || ''
-      payload.summary = firstDetail.summary || ''
-
-  // Validation and report type fields
-  // report_type stored at incident-level; allow UI to change it here
-  if (d.report_type) payload.report_type = d.report_type
-  if (d.validation_decision) payload.validation_decision = d.validation_decision
-  if (d.validation_comments) payload.validation_comments = d.validation_comments
-
-      // Date of occurrence
-      if (firstDetail.reported_datetime) {
-        payload.date_of_occurrence = firstDetail.reported_datetime
-      }
+      payload.incident_details = details
 
       const res = await fetch(`/api/incidents/${incidentId}`, {
         method: 'PUT',
@@ -539,7 +541,7 @@ function IncidentInlineViewer({
       router.refresh()
     } catch (e) {
       console.error(e)
-  toast.error('Unexpected error')
+      toast.error('Unexpected error')
     } finally {
       setSaving(false)
     }
@@ -574,6 +576,7 @@ function IncidentInlineViewer({
 
   const d = data
   const dd = d.incident_details?.[0] || {}
+  const detailEntries = (d.incident_details || []).map((det: any, idx: number) => ({ det, idx }))
 
   return (
     <div className="mt-4 p-6 bg-gray-50 border-t border-gray-200 rounded-b-lg">
@@ -657,157 +660,142 @@ function IncidentInlineViewer({
           </div>
         </div>
 
-        {/* Location details */}
+        {/* Multiple affected barangays - per-barangay blocks */}
         <div>
-          <h5 className="text-md font-medium text-gray-700 mb-3">Location Information</h5>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div>
-              <label className="block text-xs text-gray-600 mb-1">Region</label>
-              <select 
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={dd.region || ''} 
-                onChange={(e) => handleRegionChange(e.target.value)}
-              >
-                <option value="">Select Region</option>
-                {regions.map((r) => (
-                  <option key={r.code} value={r.code}>{r.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs text-gray-600 mb-1">Province</label>
-              <select 
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={dd.province || ''} 
-                onChange={(e) => handleProvinceChange(e.target.value)}
-                disabled={!dd.region}
-              >
-                <option value="">Select Province</option>
-                {filteredProvinces.map((p) => (
-                  <option key={p.code} value={p.code}>{p.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs text-gray-600 mb-1">City/Municipality</label>
-              <select 
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={dd.city_municipality || ''} 
-                onChange={(e) => handleCityChange(e.target.value)}
-                disabled={!dd.province}
-              >
-                <option value="">Select City/Municipality</option>
-                {filteredCities.map((c) => (
-                  <option key={c.code} value={c.code}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs text-gray-600 mb-1">Barangay</label>
-              <select 
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={dd.barangay || ''} 
-                onChange={(e) => updateField('incident_details.0.barangay', e.target.value)}
-                disabled={!dd.city_municipality}
-              >
-                <option value="">Select Barangay</option>
-                {filteredBarangays.map((b) => (
-                  <option key={b.code} value={b.code}>{b.name}</option>
-                ))}
-              </select>
-            </div>
+          <div className="flex items-center justify-end mb-3">
+      <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setData((prev: any) => {
+                  const copy = JSON.parse(JSON.stringify(prev || {}))
+                  copy.incident_details = copy.incident_details || []
+                  copy.incident_details.push({
+                    id: undefined,
+        _temp: true,
+                    region: '',
+                    province: '',
+                    city_municipality: '',
+                    barangay: '',
+                    affected_families: 0,
+                    affected_individuals: 0,
+                    families_4ps: 0,
+                    partially_damaged: 0,
+                    totally_damaged: 0,
+                    detail_status: '',
+                    summary: '',
+                    reported_datetime: null,
+                  })
+                  return copy
+                })
+              }}
+            >
+              + Add affected barangay
+            </Button>
           </div>
-        </div>
 
-        {/* Affected Population */}
-        <div>
-          <h5 className="text-md font-medium text-gray-700 mb-3">Affected Population</h5>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">Affected Families</label>
-              <input 
-                type="number" 
-                min="0"
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" 
-                value={dd.affected_families ?? 0} 
-                onChange={(e) => updateField('incident_details.0.affected_families', Number(e.target.value))} 
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">Affected Individuals</label>
-              <input 
-                type="number" 
-                min="0"
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" 
-                value={dd.affected_individuals ?? 0} 
-                onChange={(e) => updateField('incident_details.0.affected_individuals', Number(e.target.value))} 
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">4Ps Families</label>
-              <input 
-                type="number" 
-                min="0"
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" 
-                value={dd.families_4ps ?? 0} 
-                onChange={(e) => updateField('incident_details.0.families_4ps', Number(e.target.value))} 
-              />
-            </div>
-          </div>
-        </div>
+          {detailEntries.filter(({ det }: any) => isRenderableDetail(det)).map(({ det: detail, idx: originalIdx }: any, visibleIdx: number) => {
+            const filteredProvs = provinces.filter((p: any) => p.region === detail.region)
+            const filteredCits = cities.filter((c: any) => c.province === detail.province)
+            let filteredBrgys = barangays.filter((b: any) => b.city === detail.city_municipality)
+            // Fallback: if no barangays matched the city but the detail has a barangay value (code or name),
+            // try to find that barangay and include it so the select control displays the saved value.
+            if ((filteredBrgys.length === 0) && detail.barangay) {
+              const found = barangays.find((b: any) => b.code === detail.barangay || b.name.toString().trim().toLowerCase() === detail.barangay.toString().trim().toLowerCase())
+              if (found) filteredBrgys = [found]
+            }
 
-        {/* Damaged Houses Assessment */}
-        <div>
-          <h5 className="text-md font-medium text-gray-700 mb-3">Damaged Houses Assessment</h5>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">Partially Damaged Houses</label>
-              <input 
-                type="number" 
-                min="0"
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" 
-                value={dd.partially_damaged ?? 0} 
-                onChange={(e) => updateField('incident_details.0.partially_damaged', Number(e.target.value))} 
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">Totally Damaged Houses</label>
-              <input 
-                type="number" 
-                min="0"
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" 
-                value={dd.totally_damaged ?? 0} 
-                onChange={(e) => updateField('incident_details.0.totally_damaged', Number(e.target.value))} 
-              />
-            </div>
-          </div>
-        </div>
+            return (
+              <div key={originalIdx} className="mb-6 p-4 border rounded-md bg-white">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="font-medium">Affected Barangay #{visibleIdx + 1}</div>
+                  <div className="flex items-center gap-2">
+                    {visibleIdx > 0 && (
+                      <Button variant="destructive" size="sm" onClick={() => {
+                        setData((prev: any) => {
+                          const copy = JSON.parse(JSON.stringify(prev || {}))
+                          copy.incident_details = (copy.incident_details || []).filter((_: any, i: number) => i !== originalIdx)
+                          return copy
+                        })
+                      }}>Remove</Button>
+                    )}
+                  </div>
+                </div>
 
-        {/* Status and Summary */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Detail Status
-            </label>
-            <input 
-              type="text"
-              className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" 
-              value={dd.detail_status || ''} 
-              onChange={(e) => updateField('incident_details.0.detail_status', e.target.value)} 
-            />
-          </div>
-        </div>
+                <div className="mb-2">
+                  <h6 className="text-sm font-medium text-gray-700 mb-1">Location Information</h6>
+                </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Summary
-          </label>
-          <textarea 
-            className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" 
-            rows={4}
-            value={dd.summary || ''} 
-            onChange={(e) => updateField('incident_details.0.summary', e.target.value)} 
-          />
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">Region</label>
+                    <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.region || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.region`, e.target.value)}>
+                      <option value="">Select Region</option>
+                      {regions.map((r) => (<option key={r.code} value={r.code}>{r.name}</option>))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">Province</label>
+                    <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.province || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.province`, e.target.value)} disabled={!detail.region}>
+                      <option value="">Select Province</option>
+                      {filteredProvs.map((p) => (<option key={p.code} value={p.code}>{p.name}</option>))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">City/Municipality</label>
+                    <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.city_municipality || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.city_municipality`, e.target.value)} disabled={!detail.province}>
+                      <option value="">Select City/Municipality</option>
+                      {filteredCits.map((c) => (<option key={c.code} value={c.code}>{c.name}</option>))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">Barangay</label>
+                    <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.barangay || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.barangay`, e.target.value)} disabled={!detail.city_municipality}>
+                      <option value="">Select Barangay</option>
+                      {filteredBrgys.map((b) => (<option key={b.code} value={b.code}>{b.name}</option>))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-4">
+                  <h6 className="text-sm font-medium text-gray-700 mb-2">Affected Population</h6>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Affected Families</label>
+            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.affected_families ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.affected_families`, Number(e.target.value))} />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Affected Individuals</label>
+            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.affected_individuals ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.affected_individuals`, Number(e.target.value))} />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">4Ps Families</label>
+            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.families_4ps ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.families_4ps`, Number(e.target.value))} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4">
+                  <h6 className="text-sm font-medium text-gray-700 mb-2">Damaged Houses Assessment</h6>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Partially Damaged Houses</label>
+            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.partially_damaged ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.partially_damaged`, Number(e.target.value))} />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Totally Damaged Houses</label>
+            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.totally_damaged ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.totally_damaged`, Number(e.target.value))} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Summary</label>
+          <textarea className="w-full border rounded-md px-3 py-2 text-sm" rows={3} value={detail.summary || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.summary`, e.target.value)} />
+                </div>
+              </div>
+            )
+          })}
         </div>
 
           {/* Validation / Report Type Section (placed below Summary) */}

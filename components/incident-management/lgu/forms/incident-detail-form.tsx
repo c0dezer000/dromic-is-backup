@@ -32,6 +32,20 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
     summary: "",
     date_of_occurrence: "",
   });
+  // Per-barangay detail blocks (start with one)
+  const [details, setDetails] = useState<Array<any>>([{
+    region: '',
+    province: '',
+    city_municipality: '',
+    barangay: '',
+    affected_families: '',
+    affected_individuals: '',
+    families_4ps: '',
+    partially_damaged: '',
+    totally_damaged: '',
+    summary: '',
+    date_of_occurrence: '',
+  }]);
   // Today's date string (YYYY-MM-DD) for max attribute and validation
   const today = new Date().toISOString().slice(0, 10);
 
@@ -49,6 +63,8 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
   const [filteredProvinces, setFilteredProvinces] = useState<any[]>([]);
   const [filteredCities, setFilteredCities] = useState<any[]>([]);
   const [filteredBarangays, setFilteredBarangays] = useState<any[]>([]);
+  // Two-step flow state (we'll auto-create parent on submit, no explicit create button needed)
+  const [createdIncidentId, setCreatedIncidentId] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchAllData() {
@@ -135,26 +151,47 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
   };
 
   // Location handlers
-  const handleRegionChange = (code: string) => {
-    setFormData({ ...formData, region: code, province: '', city_municipality: '', barangay: '' });
-    setFilteredProvinces(provinces.filter(p => p.region === code));
-    setFilteredCities([]);
-    setFilteredBarangays([]);
+  // Per-detail location handlers
+  const handleDetailRegionChange = (idx: number, code: string) => {
+    setDetails(prev => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], region: code, province: '', city_municipality: '', barangay: '' };
+      return copy;
+    });
   };
 
-  const handleProvinceChange = (code: string) => {
-    setFormData({ ...formData, province: code, city_municipality: '', barangay: '' });
-    setFilteredCities(cities.filter(c => c.province === code));
-    setFilteredBarangays([]);
+  const handleDetailProvinceChange = (idx: number, code: string) => {
+    setDetails(prev => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], province: code, city_municipality: '', barangay: '' };
+      return copy;
+    });
   };
 
-  const handleCityChange = (code: string) => {
-    setFormData({ ...formData, city_municipality: code, barangay: '' });
-    setFilteredBarangays(barangays.filter(b => b.city === code));
+  const handleDetailCityChange = (idx: number, code: string) => {
+    setDetails(prev => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], city_municipality: code, barangay: '' };
+      return copy;
+    });
   };
 
-  const handleBarangayChange = (code: string) => {
-    setFormData({ ...formData, barangay: code });
+  const handleDetailFieldChange = (idx: number, field: string, value: any) => {
+    setDetails(prev => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], [field]: value };
+      return copy;
+    });
+  };
+
+  const addDetail = () => {
+    setDetails(prev => ([...prev, {
+      region: '', province: '', city_municipality: '', barangay: '', affected_families: '', affected_individuals: '', families_4ps: '', partially_damaged: '', totally_damaged: '', summary: '', date_of_occurrence: today,
+    }]));
+  };
+
+  const removeDetail = (idx: number) => {
+    setDetails(prev => prev.filter((_, i) => i !== idx));
   };
 
   const handleSubmit = async (e: React.FormEvent, status: "Draft" | "For Validation") => {
@@ -172,45 +209,90 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         const found = list.find((item: any) => item.code === code || item.code === Number(code) || String(item.code) === String(code));
         return found ? (found.name || found.region_name || found.province_name || '') : '';
       };
-      const region_name = getName(regions, formData.region) || undefined;
-      const province_name = getName(provinces, formData.province) || undefined;
-      const city_name = getName(cities, formData.city_municipality) || undefined;
-      const barangay_name = getName(barangays, formData.barangay) || undefined;
-      const response = await fetch('/api/incidents', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-  body: JSON.stringify({
-          incident_name: formData.incident_name || `${formData.disaster_type || 'Incident'} - ${formData.city_municipality}`,
+      const region_name = getName(regions, details[0]?.region) || undefined;
+      const province_name = getName(provinces, details[0]?.province) || undefined;
+      const city_name = getName(cities, details[0]?.city_municipality) || undefined;
+      const barangay_name = getName(barangays, details[0]?.barangay) || undefined;
+
+
+      // Build details array from UI blocks (always send as array)
+      const payloadDetails = details.map(d => ({
+        region: getName(regions, d.region) || d.region,
+        region_name: getName(regions, d.region) || undefined,
+        province: d.province,
+        province_name: getName(provinces, d.province) || undefined,
+        city: d.city_municipality,
+        city_name: getName(cities, d.city_municipality) || undefined,
+        barangay: d.barangay,
+        barangay_name: getName(barangays, d.barangay) || undefined,
+        affected_families: Number.parseInt(d.affected_families) || 0,
+        affected_individuals: Number.parseInt(d.affected_individuals) || 0,
+        partially_damaged: Number.parseInt(d.partially_damaged) || 0,
+        totally_damaged: Number.parseInt(d.totally_damaged) || 0,
+        families_4ps: Number.parseInt(d.families_4ps) || 0,
+        summary: d.summary,
+        date_of_occurrence: d.date_of_occurrence || undefined,
+      }));
+
+      // Ensure we have a parent incident. If not created yet, create it first so details attach to an incident id.
+      let incidentIdToUse = createdIncidentId;
+      if (!incidentIdToUse) {
+        // create parent using same meta as the previous createIncidentParent helper
+        const meta = {
+          incident_name: formData.incident_name || `${formData.disaster_type || 'Incident'} - ${details[0]?.city_municipality || ''}`,
           disaster_type: formData.disaster_type || 'Other',
           category: formData.category || 'Other',
           subcategory: formData.subcategory || 'Other',
+          region: region_name || details[0]?.region,
+          // don't create detail rows here
+          createDetail: false,
+        };
+
+        console.debug('Creating parent incident before submitting details', meta);
+        const parentResp = await fetch('/api/incidents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(meta),
+        });
+        const parentBody = await parentResp.json().catch(() => null);
+        if (!parentResp.ok || !parentBody?.incident?.id) {
+          console.error('Failed to create parent incident', parentBody);
+          toast.error('Failed to create parent incident — aborting submit');
+          return;
+        }
+        incidentIdToUse = parentBody.incident.id;
+        setCreatedIncidentId(incidentIdToUse);
+      }
+
+      // Now attach all detail rows to the parent incident
+      const detailsPayload = {
+        incidentId: incidentIdToUse,
+        incidentMeta: {
           detail_status: status,
-          summary: formData.summary,
-          // send human-readable region name only
-          region: region_name || formData.region,
-          region_name,
-          province: formData.province,
-          province_name,
-          city: formData.city_municipality,
-          city_name,
-          barangay: formData.barangay,
-          barangay_name,
-          affected_families: Number.parseInt(formData.affected_families) || 0,
-          affected_individuals: Number.parseInt(formData.affected_individuals) || 0,
-          partially_damaged: Number.parseInt(formData.partially_damaged) || 0,
-          totally_damaged: Number.parseInt(formData.totally_damaged) || 0,
-            families_4ps: Number.parseInt(formData.families_4ps) || 0,
-          // Send date of occurrence (user may select a future date)
-          date_of_occurrence: formData.date_of_occurrence || undefined,
-        }),
+        },
+        details: payloadDetails,
+      };
+
+      console.debug('Attaching details to incident via /api/incidents/details', detailsPayload);
+      const response = await fetch('/api/incidents/details', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(detailsPayload),
       });
 
-      if (response.ok) {
-        const newIncident = await response.json();
-        // Notify user and clear form
-        toast.success('Incident submitted successfully');
+      const respBody = await response.json().catch(() => null);
+      console.debug('Received response', response.status, respBody);
+
+      if (!response.ok) {
+        console.error('Failed to attach details', respBody);
+        toast.error('Failed to submit incident details — see console for details');
+        return;
+      }
+
+      // Expecting { incidentId, incidentDetails: [...] }
+      if (respBody?.incidentDetails && Array.isArray(respBody.incidentDetails) && respBody.incidentDetails.length > 0) {
+        toast.success('Incident and details submitted successfully');
+
         // Reset to initial state, but preserve default date
         setFormData({
           incident_name: '',
@@ -229,14 +311,33 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
           summary: '',
           date_of_occurrence: today,
         });
-        onSubmit?.(newIncident);
-      } else {
-        console.error('Failed to submit incident');
+        setDetails([{ region: '', province: '', city_municipality: '', barangay: '', affected_families: '', affected_individuals: '', families_4ps: '', partially_damaged: '', totally_damaged: '', summary: '', date_of_occurrence: today }]);
+
+        // Clear createdIncidentId to allow a new parent for the next submission
+        setCreatedIncidentId(null);
+
+        onSubmit?.({ incidentId: respBody.incidentId || incidentIdToUse, details: respBody.incidentDetails });
+        return;
       }
+
+      // Fallback: single detail response
+      if (respBody?.incidentDetail) {
+        toast.success('Incident detail submitted successfully');
+        setFormData(prev => ({ ...prev, date_of_occurrence: today }));
+        setDetails([{ region: '', province: '', city_municipality: '', barangay: '', affected_families: '', affected_individuals: '', families_4ps: '', partially_damaged: '', totally_damaged: '', summary: '', date_of_occurrence: today }]);
+        setCreatedIncidentId(null);
+        onSubmit?.(respBody.incidentDetail);
+        return;
+      }
+
+      console.error('Unexpected response when submitting details', respBody);
+      toast.error('Unexpected server response — see console for details');
     } catch (error) {
       console.error('Error submitting incident:', error);
     }
   };
+
+  // No explicit createIncidentParent: handleSubmit will create a parent incident when needed.
 
   // Set default date_of_occurrence to today (YYYY-MM-DD)
   useEffect(() => {
@@ -339,146 +440,124 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             />
           </div>
 
-          {/* Location Information */}
+          {/* Per-barangay detail blocks (each contains location + impact + summary) */}
           <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Location Information</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="region">Region *</Label>
-                <Select value={formData.region} onValueChange={handleRegionChange}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select region" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {regions.map((r) => (
-                      <SelectItem key={r.code} value={r.code}>{r.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="province">Province *</Label>
-                <Select value={formData.province} onValueChange={handleProvinceChange} disabled={!formData.region}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select province" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {filteredProvinces.map((p) => (
-                      <SelectItem key={p.code} value={p.code}>{p.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="city_municipality">City/Municipality *</Label>
-                <Select value={formData.city_municipality} onValueChange={handleCityChange} disabled={!formData.province}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select city/municipality" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {filteredCities.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="barangay">Barangay *</Label>
-                <Select value={formData.barangay} onValueChange={handleBarangayChange} disabled={!formData.city_municipality}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select barangay" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {filteredBarangays.map((b) => (
-                      <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
+            {details.map((d, idx) => {
+              const filteredProvs = provinces.filter(p => p.region === d.region);
+              const filteredCits = cities.filter(c => c.province === d.province);
+              const filteredBrgys = barangays.filter(b => b.city === d.city_municipality);
+              return (
+                <div key={idx} className="p-4 border rounded space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-semibold">Location & Impact — Barangay {idx + 1}</h3>
+                    <div className="flex items-center gap-2">
+                      {idx > 0 && (
+                        <Button type="button" variant="destructive" size="sm" onClick={() => removeDetail(idx)}>Remove</Button>
+                      )}
+                    </div>
+                  </div>
 
-          {/* Affected Population */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Affected Population</h3>
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="affected_families">Affected Families</Label>
-                <Input
-                  id="affected_families"
-                  type="number"
-                  value={formData.affected_families}
-                  onChange={(e) => setFormData({ ...formData, affected_families: e.target.value })}
-                  placeholder="0"
-                  min="0"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="affected_individuals">Affected Individuals</Label>
-                <Input
-                  id="affected_individuals"
-                  type="number"
-                  value={formData.affected_individuals}
-                  onChange={(e) => setFormData({ ...formData, affected_individuals: e.target.value })}
-                  placeholder="0"
-                  min="0"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="families_4ps">4Ps Families</Label>
-                <Input
-                  id="families_4ps"
-                  type="number"
-                  value={formData.families_4ps}
-                  onChange={(e) => setFormData({ ...formData, families_4ps: e.target.value })}
-                  placeholder="0"
-                  min="0"
-                />
-              </div>
-            </div>
-          </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Region *</Label>
+                      <Select value={d.region} onValueChange={(v) => handleDetailRegionChange(idx, v)}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select region" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {regions.map((r) => (
+                            <SelectItem key={r.code} value={r.code}>{r.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Province *</Label>
+                      <Select value={d.province} onValueChange={(v) => handleDetailProvinceChange(idx, v)} disabled={!d.region}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select province" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredProvs.map((p) => (
+                            <SelectItem key={p.code} value={p.code}>{p.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
 
-          {/* Damaged Houses Assessment */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Damaged Houses Assessment</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="partially_damaged">Partially Damaged Houses</Label>
-                <Input
-                  id="partially_damaged"
-                  type="number"
-                  value={formData.partially_damaged}
-                  onChange={(e) => setFormData({ ...formData, partially_damaged: e.target.value })}
-                  placeholder="0"
-                  min="0"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="totally_damaged">Totally Damaged Houses</Label>
-                <Input
-                  id="totally_damaged"
-                  type="number"
-                  value={formData.totally_damaged}
-                  onChange={(e) => setFormData({ ...formData, totally_damaged: e.target.value })}
-                  placeholder="0"
-                  min="0"
-                />
-              </div>
-            </div>
-          </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>City/Municipality *</Label>
+                      <Select value={d.city_municipality} onValueChange={(v) => handleDetailCityChange(idx, v)} disabled={!d.province}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select city/municipality" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredCits.map((c) => (
+                            <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Barangay *</Label>
+                      <Select value={d.barangay} onValueChange={(v) => handleDetailFieldChange(idx, 'barangay', v)} disabled={!d.city_municipality}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select barangay" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredBrgys.map((b) => (
+                            <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
 
-          {/* Summary */}
-          <div className="space-y-2">
-            <Label htmlFor="summary">Summary</Label>
-            <Textarea
-              id="summary"
-              value={formData.summary}
-              onChange={(e) => setFormData({ ...formData, summary: e.target.value })}
-              placeholder="Provide additional details about the incident impact, response actions taken, and current situation..."
-              rows={4}
-            />
+                  <div>
+                    <h4 className="text-md font-medium">Affected Population</h4>
+                    <div className="grid grid-cols-3 gap-4 mt-2">
+                      <div className="space-y-2">
+                        <Label>Affected Families</Label>
+                        <Input type="number" value={d.affected_families} onChange={(e) => handleDetailFieldChange(idx, 'affected_families', e.target.value)} placeholder="0" min={0} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Affected Individuals</Label>
+                        <Input type="number" value={d.affected_individuals} onChange={(e) => handleDetailFieldChange(idx, 'affected_individuals', e.target.value)} placeholder="0" min={0} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>4Ps Families</Label>
+                        <Input type="number" value={d.families_4ps} onChange={(e) => handleDetailFieldChange(idx, 'families_4ps', e.target.value)} placeholder="0" min={0} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-md font-medium">Damaged Houses Assessment</h4>
+                    <div className="grid grid-cols-2 gap-4 mt-2">
+                      <div className="space-y-2">
+                        <Label>Partially Damaged Houses</Label>
+                        <Input type="number" value={d.partially_damaged} onChange={(e) => handleDetailFieldChange(idx, 'partially_damaged', e.target.value)} placeholder="0" min={0} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Totally Damaged Houses</Label>
+                        <Input type="number" value={d.totally_damaged} onChange={(e) => handleDetailFieldChange(idx, 'totally_damaged', e.target.value)} placeholder="0" min={0} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Summary</Label>
+                    <Textarea value={d.summary} onChange={(e) => handleDetailFieldChange(idx, 'summary', e.target.value)} rows={3} placeholder="Provide specific details for this barangay..." />
+                  </div>
+                </div>
+              );
+            })}
+
+            <div>
+              <Button type="button" variant="outline" onClick={addDetail}>Add another barangay</Button>
+            </div>
           </div>
 
           {/* Action Buttons */}
@@ -486,6 +565,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
+            {/* Parent incident is auto-created on submit when needed */}
             <Button
               type="button"
               variant="outline"

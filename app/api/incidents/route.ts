@@ -48,23 +48,25 @@ export async function GET(request: NextRequest) {
 
       let matchingDetails: any[] = [];
 
-      // Try direct DB matches per candidate
-      for (const cand of candidates) {
-        if (!cand) continue;
-        console.log(`Trying municipality candidate: '${cand}'`);
-        matchingDetails = await db.incident_details.findMany({
-          where: {
-            OR: [
-              { city_municipality: { equals: cand, mode: 'insensitive' } },
-              { city_municipality: { contains: cand, mode: 'insensitive' } },
-            ],
-          },
-          select: { incident_id: true, city_municipality: true, province: true },
-          take: 1000,
-        });
-        if (matchingDetails.length > 0) {
-          console.log(`Found ${matchingDetails.length} direct matches for candidate '${cand}'`);
-          break;
+      // Try direct DB matches for all candidates in a single query (reduces DB roundtrips and pool usage)
+      if (candidates.length > 0) {
+        try {
+          const candLimit = candidates.slice(0, 10); // avoid gigantic OR lists
+          const orConditions: any[] = candLimit.flatMap((cand) => [
+            { city_municipality: { equals: cand, mode: 'insensitive' } },
+            { city_municipality: { contains: cand, mode: 'insensitive' } },
+          ]);
+
+          console.log(`Trying municipality candidates (batch): ${JSON.stringify(candLimit)}`);
+          matchingDetails = await db.incident_details.findMany({
+            where: { OR: orConditions as any },
+            select: { incident_id: true, city_municipality: true, province: true },
+            take: 2000,
+          });
+          console.log(`Found ${matchingDetails.length} direct matches for candidates batch`);
+        } catch (err) {
+          console.error('Error while querying incident_details for municipality candidates:', err);
+          // Fallthrough to fuzzy/province/global attempts below
         }
       }
 
@@ -99,10 +101,15 @@ export async function GET(request: NextRequest) {
       // Global fallback: if still nothing, scan a bounded set of incident_details and normalize
       if (matchingDetails.length === 0) {
         console.log('No matches after province-scoped attempt — trying global normalized scan (bounded)');
-        const allCandidates = await db.incident_details.findMany({
-          select: { incident_id: true, city_municipality: true, province: true },
-          take: 5000,
-        });
+        let allCandidates: any[] = []
+        try {
+          allCandidates = await db.incident_details.findMany({
+            select: { incident_id: true, city_municipality: true, province: true },
+            take: 2000, // reduce scan size to avoid long-held connections
+          });
+        } catch (err) {
+          console.error('Error during global normalized scan for incident_details:', err);
+        }
 
         const candNorms = candidates.map(normalize);
         const matchedGlobal = allCandidates.filter((d: any) => {
@@ -166,32 +173,39 @@ export async function GET(request: NextRequest) {
 
       // Try direct DB matches per candidate on incident_details.region
       let matchingDetails: any[] = [];
-      for (const cand of candidates) {
-        if (!cand) continue;
-        console.log(`Trying FO region candidate: '${cand}'`);
-        matchingDetails = await db.incident_details.findMany({
-          where: {
-            OR: [
-              { region: { equals: cand, mode: 'insensitive' } },
-              { region: { contains: cand, mode: 'insensitive' } },
-            ],
-          },
-          select: { incident_id: true, region: true },
-          take: 2000,
-        });
-        if (matchingDetails.length > 0) {
-          console.log(`Found ${matchingDetails.length} direct region matches for candidate '${cand}'`);
-          break;
+      // Aggregate FO region candidates in a single query to reduce DB load
+      if (candidates.length > 0) {
+        try {
+          const candLimit = candidates.slice(0, 10);
+          const orConditions = candLimit.flatMap((cand) => [
+            { region: { equals: cand, mode: 'insensitive' } },
+            { region: { contains: cand, mode: 'insensitive' } },
+          ]);
+          console.log(`Trying FO region candidates (batch): ${JSON.stringify(candLimit)}`);
+          matchingDetails = await db.incident_details.findMany({
+            where: { OR: orConditions },
+            select: { incident_id: true, region: true },
+            take: 5000,
+          });
+          console.log(`Found ${matchingDetails.length} direct region matches for FO candidates batch`);
+        } catch (err) {
+          console.error('Error while querying incident_details for FO region candidates:', err);
+          // Fallthrough to global normalized scan below
         }
       }
 
       // Global fallback: bounded normalized scan
       if (matchingDetails.length === 0) {
         console.log('No direct FO region matches — trying global normalized scan (bounded)');
-        const allCandidates = await db.incident_details.findMany({
-          select: { incident_id: true, region: true },
-          take: 5000,
-        });
+        let allCandidates: any[] = []
+        try {
+          allCandidates = await db.incident_details.findMany({
+            select: { incident_id: true, region: true },
+            take: 2000,
+          });
+        } catch (err) {
+          console.error('Error during global normalized scan for FO region incident_details:', err);
+        }
         const normalize = (s: any) => (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
         const candNorms = candidates.map(normalize);
         const matchedGlobal = allCandidates.filter((d: any) => {
@@ -240,7 +254,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Get incident details for all incidents
+  // Get incident details for all incidents
     const incidentIds = incidents.map((incident: any) => incident.id);
     // Fetch incident details including damaged houses assessments so the UI can autopopulate those fields
     const incidentDetails = await db.incident_details.findMany({
@@ -278,8 +292,20 @@ export async function GET(request: NextRequest) {
         copy.families_4ps = d.families_4ps || 0;
         return copy;
       });
-      const total_affected_families = details.reduce((sum: number, d: any) => sum + (d.affected_families || 0), 0);
-      const total_affected_individuals = details.reduce((sum: number, d: any) => sum + (d.affected_individuals || 0), 0);
+      // Filter out empty details (require barangay or other meaningful content)
+      const isBlank = (v: any) => v == null || String(v).trim() === '';
+      const nonEmptyDetails = details.filter((det: any) => {
+        const missingBarangay = isBlank(det.barangay);
+        const zeroNums = Number(det.affected_families || 0) === 0
+          && Number(det.affected_individuals || 0) === 0
+          && Number(det.families_4ps || 0) === 0
+          && Number(det.partially_damaged || 0) === 0
+          && Number(det.totally_damaged || 0) === 0;
+        const noSummary = isBlank(det.summary);
+        return !(missingBarangay && zeroNums && noSummary);
+      });
+      const total_affected_families = nonEmptyDetails.reduce((sum: number, d: any) => sum + (d.affected_families || 0), 0);
+      const total_affected_individuals = nonEmptyDetails.reduce((sum: number, d: any) => sum + (d.affected_individuals || 0), 0);
 
       // Location normalization
       function normalizeLocation(loc: any, preferObjectForRegion = false) {
@@ -300,11 +326,11 @@ export async function GET(request: NextRequest) {
       return {
         ...incident,
   // include the related incident_details so front-end viewers can autopopulate fields
-  incident_details: details,
+  incident_details: nonEmptyDetails,
   // helpful counts for summary UI
-  total_details: details.length,
-  validated_details: details.filter((d: any) => (d.detail_status || '').toString().toLowerCase() === 'validated').length,
-  pending_details: details.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
+  total_details: nonEmptyDetails.length,
+  validated_details: nonEmptyDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() === 'validated').length,
+  pending_details: nonEmptyDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
         total_affected_families,
         total_affected_individuals,
   // Return incident.region as an object { name: 'Region I (Ilocos Region)' } when stored that way
@@ -363,7 +389,7 @@ export async function POST(request: NextRequest) {
       return { name: key };
     };
 
-    // Create new incident first
+  // Create new incident first
     const incidentId = crypto.randomUUID();
     const incident = await db.incident.create({
       data: {
@@ -385,48 +411,72 @@ export async function POST(request: NextRequest) {
       }
     });
 
-      // Create corresponding incident_details record with the actual data
-      const incidentDetail = await db.incident_details.create({
+    // Optionally create one or more incident_details only if provided
+    const createdDetails: any[] = [];
+
+    const createOneDetail = async (d: any) => {
+      const hasBarangay = !!(d.barangay_name || d.barangay);
+      const hasMeaningful = hasBarangay
+        || Number(d.affected_families || 0) > 0
+        || Number(d.affected_individuals || 0) > 0
+        || Number(d.families_4ps || 0) > 0
+        || Number(d.partially_damaged || 0) > 0
+        || Number(d.totally_damaged || 0) > 0
+        || (!!(d.summary || '').toString().trim());
+      if (!hasMeaningful) return null;
+
+      const det = await db.incident_details.create({
         data: {
           id: crypto.randomUUID(),
           incident_id: incidentId,
-    // Store region as string in incident_details (schema uses string for details). Use the formatted name when possible.
-    region: (buildRegionObject(body.region, body.region_name)?.name) || null,
-          province: body.province_name || body.province || null,
-          city_municipality: body.city_name || body.city || null,
-          barangay: body.barangay_name || body.barangay || null,
-        affected_families: body.affected_families || 0,
-        affected_individuals: body.affected_individuals || 0,
-        families_4ps: body.families_4ps || 0,
-        disaster_type: body.disaster_type || 'Other',
-        category: body.category || 'Natural Disaster',
-        sub_category: body.subcategory || null,
-        sub_incident_name: body.incident_name || null,
-        detail_status: body.detail_status || 'Draft',
-        summary: body.summary || '',
-        reported_datetime: reportedDate,
-        created_by: session.user.id,
-        created_at: now,
-        updated_at: now,
-      }
-    });
-
-    // Create damaged houses assessment if data is provided
-    if (body.partially_damaged || body.totally_damaged) {
-      await db.incident_damaged_houses_assessment.create({
-        data: {
-          id: crypto.randomUUID(),
-          incident_details_id: incidentDetail.id,
-          partially_damaged: body.partially_damaged || 0,
-          totally_damaged: body.totally_damaged || 0,
+          // Store region as string in incident_details (schema uses string for details). Use the formatted name when possible.
+          region: (buildRegionObject(d.region, d.region_name)?.name) || null,
+          province: d.province_name || d.province || null,
+          city_municipality: d.city_name || d.city || null,
+          barangay: d.barangay_name || d.barangay || null,
+          affected_families: d.affected_families || 0,
+          affected_individuals: d.affected_individuals || 0,
+          families_4ps: d.families_4ps || 0,
+          disaster_type: d.disaster_type || body.disaster_type || 'Other',
+          category: d.category || body.category || 'Natural Disaster',
+          sub_category: d.sub_category || d.subcategory || body.subcategory || null,
+          sub_incident_name: d.sub_incident_name || body.incident_name || null,
+          detail_status: d.detail_status || body.detail_status || 'Draft',
+          summary: d.summary || body.summary || '',
+          reported_datetime: d.reported_datetime ? new Date(d.reported_datetime) : reportedDate,
+          created_by: session.user.id,
           created_at: now,
           updated_at: now,
         }
       });
+
+      if ((d.partially_damaged || d.totally_damaged)) {
+        await db.incident_damaged_houses_assessment.create({
+          data: {
+            id: crypto.randomUUID(),
+            incident_details_id: det.id,
+            partially_damaged: d.partially_damaged || 0,
+            totally_damaged: d.totally_damaged || 0,
+            created_at: now,
+            updated_at: now,
+          }
+        });
+      }
+      return det;
+    };
+
+    if (Array.isArray(body.incident_details) && body.incident_details.length > 0) {
+      for (const d of body.incident_details) {
+        const created = await createOneDetail(d);
+        if (created) createdDetails.push(created);
+      }
+    } else {
+      const created = await createOneDetail(body);
+      if (created) createdDetails.push(created);
     }
 
-    console.log('Incident and incident details created successfully:', { incident, incidentDetail });
-    return NextResponse.json({ incident, incidentDetail }, { status: 201 });
+    console.log('Incident created successfully; details created:', createdDetails.length);
+    return NextResponse.json({ incident, incidentDetails: createdDetails, incidentDetail: createdDetails[0] || null }, { status: 201 });
   } catch (error) {
     console.error('Incident creation error:', error);
     // Handle database connectivity issues  
