@@ -33,8 +33,10 @@ model account {
   evacuation_center_report_evacuation_center_report_created_byToaccount   evacuation_center_report[] @relation("evacuation_center_report_created_byToaccount")
   evacuation_center_report_evacuation_center_report_validated_byToaccount evacuation_center_report[] @relation("evacuation_center_report_validated_byToaccount")
   incident_incident_created_byToaccount                                   incident[]                 @relation("incident_created_byToaccount")
+  incident_merged_by_incidents                                            incident[]                 @relation("incident_merged_byToaccount")
   incident_incident_last_modified_byToaccount                             incident[]                 @relation("incident_last_modified_byToaccount")
   incident_incident_validated_byToaccount                                 incident[]                 @relation("incident_validated_byToaccount")
+  incident_details_merged_by                                              incident_details[]         @relation("incident_details_merged_byToaccount")
   incident_details_incident_details_created_byToaccount                   incident_details[]         @relation("incident_details_created_byToaccount")
   incident_details_incident_details_validated_byToaccount                 incident_details[]         @relation("incident_details_validated_byToaccount")
   incident_team_deployment                                                incident_team_deployment[]
@@ -267,37 +269,57 @@ model evacuee_sectoral_group {
 }
 
 model incident {
-  id                                         String           @id @db.Uuid
-  report_type                                String?          @db.VarChar(50)
-  sub_category                               String?          @db.VarChar(50)
-  disaster_type                              String?          @db.VarChar(50)
-  incident_name                              String?          @db.VarChar(255)
-  overall_status                             String?          @db.VarChar(20)
-  reported_datetime                          DateTime?        @db.Timestamp(0)
-  summary                                    String?          @db.VarChar(500)
-  created_by                                 String?          @db.Uuid
-  created_at                                 DateTime?        @db.Timestamp(0)
-  updated_at                                 DateTime?        @db.Timestamp(0)
-  category                                   String?          @db.VarChar(50)
-  status                                     String?          @db.VarChar(100)
-  filename                                   String?          @db.VarChar(255)
-  url                                        String?          @db.VarChar(255)
-  fileid                                     String?          @db.VarChar(255)
-  validated_by                               String?          @db.Uuid
-  validated_at                               DateTime?        @db.Timestamp(6)
-  validation_comments                        String?
-  last_modified_at                           DateTime?        @db.Timestamp(6)
-  last_modified_by                           String?          @db.Uuid
-  incident_status                            String?          @db.VarChar(255)
-  incident_type                              String?          @db.VarChar(50)
-  region                                     Json?
-  validation_thread                          Json?
-  account_incident_created_byToaccount       account?         @relation("incident_created_byToaccount", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "created_by_fk")
-  account_incident_last_modified_byToaccount account?         @relation("incident_last_modified_byToaccount", fields: [last_modified_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  account_incident_validated_byToaccount     account?         @relation("incident_validated_byToaccount", fields: [validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  qrt_assignment                             qrt_assignment[]
+  id                                                               String             @id @db.Uuid
+  report_type                                                      String?            @db.VarChar(50)
+  sub_category                                                     String?            @db.VarChar(50)
+  disaster_type                                                    String?            @db.VarChar(50)
+  incident_name                                                    String?            @db.VarChar(255)
+  overall_status                                                   String?            @db.VarChar(20)
+  reported_datetime                                                DateTime?          @db.Timestamp(0)
+  summary                                                          String?            @db.VarChar(500)
+  created_by                                                       String?            @db.Uuid
+  created_at                                                       DateTime?          @db.Timestamp(0)
+  updated_at                                                       DateTime?          @db.Timestamp(0)
+  category                                                         String?            @db.VarChar(50)
+  status                                                           String?            @db.VarChar(100)
+  filename                                                         String?            @db.VarChar(255)
+  url                                                              String?            @db.VarChar(255)
+  fileid                                                           String?            @db.VarChar(255)
+  validated_by                                                     String?            @db.Uuid
+  validated_at                                                     DateTime?          @db.Timestamp(6)
+  validation_comments                                              String?
+  last_modified_at                                                 DateTime?          @db.Timestamp(6)
+  last_modified_by                                                 String?            @db.Uuid
+  incident_status                                                  String?            @db.VarChar(255)
+  incident_type                                                    String?            @db.VarChar(50)
+  region                                                           Json?
+  validation_thread                                                Json?
+  total_affected_families                                          Int?
+  total_affected_individuals                                       Int?
+  total_families_4ps                                               Int?
+  total_partially_damaged                                          Int?
+  total_totally_damaged                                            Int?
+  merged_into                                                      String?            @db.Uuid
+  is_merged                                                        Boolean?           @default(false)
+  merged_by                                                        String?            @db.Uuid
+  merged_at                                                        DateTime?          @db.Timestamp(6)
+  merge_notes                                                      String?
+  original_incident_id                                             String?            @db.Uuid
+  account_incident_created_byToaccount                             account?           @relation("incident_created_byToaccount", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "created_by_fk")
+  account_incident_merged_byToaccount                              account?           @relation("incident_merged_byToaccount", fields: [merged_by], references: [id], onUpdate: NoAction, map: "fk_incident_merged_by")
+  parent_incident                                                  incident?          @relation("IncidentMerge", fields: [merged_into], references: [id], onUpdate: NoAction, map: "fk_incident_merged_into")
+  merged_incidents                                                 incident[]         @relation("IncidentMerge")
+  original_incident                                                incident?          @relation("IncidentOriginal", fields: [original_incident_id], references: [id], onUpdate: NoAction, map: "fk_incident_original")
+  derived_incidents                                                incident[]         @relation("IncidentOriginal")
+  account_incident_last_modified_byToaccount                       account?           @relation("incident_last_modified_byToaccount", fields: [last_modified_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  account_incident_validated_byToaccount                           account?           @relation("incident_validated_byToaccount", fields: [validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  incident_details                                                 incident_details[]
+  incident_details_incident_details_original_incident_idToincident incident_details[] @relation("incident_details_original_incident_idToincident")
+  qrt_assignment                                                   qrt_assignment[]
 
   @@index([overall_status], map: "idx_incident_status")
+  @@index([merged_into], map: "idx_incident_merged_into")
+  @@index([is_merged], map: "idx_incident_is_merged")
 }
 
 model incident_damaged_houses_assessment {
@@ -311,41 +333,54 @@ model incident_damaged_houses_assessment {
 }
 
 model incident_details {
-  id                                             String                               @id @db.Uuid
-  region                                         String?                              @db.VarChar(100)
-  province                                       String?                              @db.VarChar(100)
-  city_municipality                              String?                              @db.VarChar(100)
-  barangay                                       String?                              @db.VarChar(100)
-  longitude                                      String?                              @db.VarChar(255)
-  latitude                                       String?                              @db.VarChar(255)
-  affected_families                              Int?                                 @default(0)
-  affected_individuals                           Int?                                 @default(0)
-  families_4ps                                   Int?                                 @default(0)
-  created_at                                     DateTime?                            @db.Timestamp(6)
-  updated_at                                     DateTime?                            @db.Timestamp(6)
-  incident_id                                    String?                              @db.Uuid
-  detail_status                                  String?                              @db.VarChar(20)
-  validated_by                                   String?                              @db.Uuid
-  validated_at                                   DateTime?                            @db.Timestamp(6)
-  validation_comments                            String?
-  created_by                                     String?                              @db.Uuid
-  summary                                        String?
-  disaster_type                                  String?                              @db.VarChar(100)
-  category                                       String?                              @db.VarChar(100)
-  sub_category                                   String?                              @db.VarChar(100)
-  sub_incident_name                              String?                              @db.VarChar(255)
-  reported_datetime                              DateTime?                            @db.Timestamp(6)
-  validation_thread                              Json?
-  district                                       String?                              @db.VarChar(100)
-  incident_type                                  String?                              @db.VarChar(20)
-  assistance_records                             assistance_records[]
-  evacuation_center_report                       evacuation_center_report[]
-  incident_damaged_houses_assessment             incident_damaged_houses_assessment[]
-  account_incident_details_created_byToaccount   account?                             @relation("incident_details_created_byToaccount", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  account_incident_details_validated_byToaccount account?                             @relation("incident_details_validated_byToaccount", fields: [validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  incident_details_media                         incident_details_media[]
+  id                                                       String                               @id @db.Uuid
+  region                                                   String?                              @db.VarChar(100)
+  province                                                 String?                              @db.VarChar(100)
+  city_municipality                                        String?                              @db.VarChar(100)
+  barangay                                                 String?                              @db.VarChar(100)
+  longitude                                                String?                              @db.VarChar(255)
+  latitude                                                 String?                              @db.VarChar(255)
+  affected_families                                        Int?                                 @default(0)
+  affected_individuals                                     Int?                                 @default(0)
+  families_4ps                                             Int?                                 @default(0)
+  created_at                                               DateTime?                            @db.Timestamp(6)
+  updated_at                                               DateTime?                            @db.Timestamp(6)
+  incident_id                                              String?                              @db.Uuid
+  detail_status                                            String?                              @db.VarChar(20)
+  validated_by                                             String?                              @db.Uuid
+  validated_at                                             DateTime?                            @db.Timestamp(6)
+  validation_comments                                      String?
+  created_by                                               String?                              @db.Uuid
+  summary                                                  String?
+  disaster_type                                            String?                              @db.VarChar(100)
+  category                                                 String?                              @db.VarChar(100)
+  sub_category                                             String?                              @db.VarChar(100)
+  sub_incident_name                                        String?                              @db.VarChar(255)
+  reported_datetime                                        DateTime?                            @db.Timestamp(6)
+  validation_thread                                        Json?
+  district                                                 String?                              @db.VarChar(100)
+  incident_type                                            String?                              @db.VarChar(20)
+  is_merged                                                Boolean?                             @default(false)
+  merge_notes                                              String?
+  merged_at                                                DateTime?                            @db.Timestamp(6)
+  merged_by                                                String?                              @db.Uuid
+  merged_into                                              String?                              @db.Uuid
+  original_incident_id                                     String?                              @db.Uuid
+  assistance_records                                       assistance_records[]
+  evacuation_center_report                                 evacuation_center_report[]
+  incident_damaged_houses_assessment                       incident_damaged_houses_assessment[]
+  account_incident_details_merged_byToaccount              account?                             @relation("incident_details_merged_byToaccount", fields: [merged_by], references: [id], onUpdate: NoAction, map: "merged_by_fk")
+  incident                                                 incident?                            @relation(fields: [merged_into], references: [id], onUpdate: NoAction, map: "merged_into_fk")
+  incident_incident_details_original_incident_idToincident incident?                            @relation("incident_details_original_incident_idToincident", fields: [original_incident_id], references: [id], onUpdate: NoAction, map: "fk_incident_details_original")
+  account_incident_details_created_byToaccount             account?                             @relation("incident_details_created_byToaccount", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  account_incident_details_validated_byToaccount           account?                             @relation("incident_details_validated_byToaccount", fields: [validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  incident_details_media                                   incident_details_media[]
 
   @@index([detail_status], map: "idx_incident_details_status")
+  @@index([merged_into], map: "idx_incident_details_merged_into")
+  @@index([merged_by], map: "idx_incident_details_merged_by")
+  @@index([is_merged], map: "idx_incident_details_is_merged")
+  @@index([original_incident_id], map: "idx_incident_details_original_incident")
 }
 
 model incident_details_media {

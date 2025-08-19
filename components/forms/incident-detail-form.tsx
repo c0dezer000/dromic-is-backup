@@ -97,7 +97,31 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         setBarangays([]);
       }
     }
-    fetchAllData();
+
+    // Initialize: fetch location datasets first, then profile so dependent selects can be pre-filtered.
+    (async () => {
+      await fetchAllData();
+
+      try {
+        const resp = await fetch('/api/profile');
+        if (!resp.ok) return;
+        const body = await resp.json();
+        const profile = body?.profile || body;
+        if (!profile) return;
+
+        const regionCode = profile.region || profile.region_name || profile.region_code || '';
+        const provinceCode = profile.province || profile.province_name || profile.province_code || '';
+        const cityCode = profile.city || profile.city_name || profile.city_municipality || profile.city_code || '';
+
+        setFormData(prev => ({ ...prev, region: regionCode, province: provinceCode, city_municipality: cityCode }));
+        // Pre-filter dependent selects
+        if (regionCode) setFilteredProvinces((await Promise.resolve(provinces)).filter(p => p.region === regionCode));
+        if (provinceCode) setFilteredCities((await Promise.resolve(cities)).filter(c => c.province === provinceCode));
+        if (cityCode) setFilteredBarangays((await Promise.resolve(barangays)).filter(b => b.city === cityCode));
+      } catch (e) {
+        // ignore
+      }
+    })();
   }, []);
 
   const handleDisasterTypeChange = (value: string) => {

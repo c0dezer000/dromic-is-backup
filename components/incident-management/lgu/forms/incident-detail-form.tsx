@@ -63,6 +63,10 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
   const [filteredProvinces, setFilteredProvinces] = useState<any[]>([]);
   const [filteredCities, setFilteredCities] = useState<any[]>([]);
   const [filteredBarangays, setFilteredBarangays] = useState<any[]>([]);
+  // Debug panel state to inspect how profile location matching was attempted
+  const [showDebugPanel, setShowDebugPanel] = useState(false);
+  const [debugMatches, setDebugMatches] = useState<any[]>([]);
+  const [profileState, setProfileState] = useState<any>(null);
   // Two-step flow state (we'll auto-create parent on submit, no explicit create button needed)
   const [createdIncidentId, setCreatedIncidentId] = useState<string | null>(null);
 
@@ -107,6 +111,8 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         const barangayRes = await fetch('/data/psgc_barangays_1q23.json');
         const barangayData = await barangayRes.json();
         setBarangays(barangayData);
+
+        return { regions: regionData, provinces: provinceData, cities: cityData, barangays: barangayData };
       } catch (err) {
         setDisasterOptions([]);
         setFilteredOptions([]);
@@ -114,9 +120,213 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         setProvinces([]);
         setCities([]);
         setBarangays([]);
+        return { regions: [], provinces: [], cities: [], barangays: [] };
       }
     }
-    fetchAllData();
+
+  // Initialize: fetch location datasets first, then profile so dependent selects can be pre-filtered.
+  (async () => {
+      const loadedData = await fetchAllData();
+
+      try {
+  const resp = await fetch('/api/profile');
+  if (!resp.ok) return;
+  const body = await resp.json();
+  const profile = body?.profile || body;
+  setProfileState(profile);
+  if (!profile) return;
+
+        // Use the returned datasets to match by code or name and pick the correct codes for the selects
+        const rData = loadedData.regions || [];
+        const pData = loadedData.provinces || [];
+        const cData = loadedData.cities || [];
+        const bData = loadedData.barangays || [];
+
+    // Collector for debugging match attempts
+    const debugLog: any[] = [];
+
+        const normalize = (s: any) => {
+          if (s === undefined || s === null) return '';
+          try {
+            return String(s)
+              .toLowerCase()
+              .replace(/\b(city of|municipality of|city|municipality)\b/g, '')
+              .replace(/[^a-z0-9]/g, '')
+              .trim();
+          } catch (e) {
+            return String(s);
+          }
+        };
+
+        const tryMatch = (list: any[], vals: any[]) => {
+          if (!list || list.length === 0) return undefined;
+
+          debugLog.push({ type: 'tryMatch_start', listLength: list.length, sample: list[0] ? (list[0].name || list[0].code) : null, vals });
+
+          // Prepare normalized lookup map for names -> item
+          const normalizedMap = new Map<string, any>();
+          for (const item of list) {
+            const name = item?.name || item?.city_municipality || item?.city_name || '';
+            const code = item?.code ?? item?.city_id ?? '';
+            const codeCorr = item?.code_correspondence ?? '';
+            const cityId = item?.city_id ?? '';
+            const provId = item?.prov_id ?? item?.province ?? '';
+            const oldName = item?.old_name ?? '';
+            const provCode = item?.province ?? item?.province_correspondence ?? '';
+
+            // primary name key (normalized)
+            normalizedMap.set(normalize(name), item);
+            // old name
+            if (oldName) normalizedMap.set(normalize(oldName), item);
+            // code variants
+            if (code !== undefined && code !== null) {
+              normalizedMap.set(String(code), item);
+              // also map stripped-leading-zero numeric form
+              try {
+                const stripped = String(Number(String(code).replace(/[^0-9]/g, '')));
+                if (stripped) normalizedMap.set(stripped, item);
+              } catch (e) {}
+            }
+            if (codeCorr) normalizedMap.set(String(codeCorr), item);
+            if (cityId !== undefined && cityId !== null) normalizedMap.set(String(cityId), item);
+            if (provId !== undefined && provId !== null) normalizedMap.set(String(provId), item);
+            if (provCode) normalizedMap.set(String(provCode), item);
+
+            // Also map combined keys that include province name/code to reduce ambiguity
+            try {
+              // try to find province name from global provinces list if available
+              const provName = (Array.isArray(provinces) && provinces.find((pp: any) => String(pp.code) === String(item.province) || String(pp.prov_id) === String(item.prov_id)))?.name || '';
+              if (provName) {
+                normalizedMap.set(normalize(`${name}|${provName}`), item);
+                normalizedMap.set(normalize(`${name},${provName}`), item);
+                normalizedMap.set(normalize(`${name}|${provCode}`), item);
+              }
+            } catch (e) {
+              // ignore province name resolution failures
+            }
+          }
+
+          for (const v of vals) {
+            if (v === undefined || v === null || v === '') continue;
+            const vNorm = normalize(v);
+            debugLog.push({ type: 'tryMatch_attempt', raw: v, normalized: vNorm });
+            // direct lookup by normalized name or exact code or numeric variants
+            if (vNorm && normalizedMap.has(vNorm)) return normalizedMap.get(vNorm);
+            if (normalizedMap.has(String(v))) return normalizedMap.get(String(v));
+            // try numeric variant without leading zeros
+            const onlyDigits = String(v).replace(/[^0-9]/g, '');
+            if (onlyDigits) {
+              const stripped = String(Number(onlyDigits));
+              if (normalizedMap.has(stripped)) return normalizedMap.get(stripped);
+            }
+
+            // fallback: try fuzzy contains match on normalized name
+            // fallback: iterate over entries as an array to avoid TS downlevelIteration issues
+            const entries = Array.from(normalizedMap.entries());
+            for (let i = 0; i < entries.length; i++) {
+              const n = entries[i][0];
+              const item = entries[i][1];
+              if (!n) continue;
+              if (vNorm && n.includes(vNorm)) {
+                debugLog.push({ type: 'tryMatch_fuzzy', raw: v, matchedKey: n, matched: item });
+                return item;
+              }
+              if (String(v).length > 3 && String(n).includes(normalize(String(v)))) {
+                debugLog.push({ type: 'tryMatch_fuzzy2', raw: v, matchedKey: n, matched: item });
+                return item;
+              }
+            }
+          }
+
+          debugLog.push({ type: 'tryMatch_no_match', vals });
+          return undefined;
+        };
+
+        const regionCandidate = tryMatch(rData, [profile.region, profile.region_code, profile.region_name]);
+        debugLog.push({ type: 'region_result', regionCandidate });
+        const regionCode = regionCandidate ? regionCandidate.code : '';
+
+        // For provinces restrict search to those in the matched region where possible
+        const provincesToSearch = regionCode ? pData.filter((p: any) => String(p.region) === String(regionCode)) : pData;
+        const provinceCandidate = tryMatch(provincesToSearch, [profile.province, profile.province_code, profile.province_name]);
+        debugLog.push({ type: 'province_result', provinceCandidate });
+        const provinceCode = provinceCandidate ? provinceCandidate.code : '';
+
+        // For cities restrict search to those in the matched province where possible
+        const citiesToSearch = provinceCode ? cData.filter((c: any) => String(c.province) === String(provinceCode)) : cData;
+        // include combined city+province candidates (common profile formats like "City, Province")
+        const cityCandidates = [profile.city, profile.city_code, profile.city_name, profile.city_municipality];
+        if (profile.city && profile.province) {
+          cityCandidates.push(`${profile.city}, ${profile.province}`);
+          cityCandidates.push(`${profile.city} ${profile.province}`);
+          cityCandidates.push(`${profile.city}|${profile.province}`);
+        }
+        const cityCandidate = tryMatch(citiesToSearch, cityCandidates);
+        debugLog.push({ type: 'city_result', cityCandidates, cityCandidate });
+        const cityCode = cityCandidate ? cityCandidate.code : '';
+
+  // Save debug log into state so it can be inspected by the debug panel
+  setDebugMatches(debugLog);
+  // Auto-open debug panel to help inspect why UI didn't pick the city
+  setShowDebugPanel(true);
+
+        // Ensure the city option exists in our in-memory cities list (Select needs the option to render a selected value)
+        let finalCityCode = cityCode;
+        if (cityCandidate && cityCode) {
+          const exists = (cData || []).some((c: any) => String(c.code) === String(cityCode));
+          if (!exists) {
+            // Insert a temporary city object derived from the candidate into the cities state so Select can show it
+            const tempCity = {
+              code: cityCode,
+              name: cityCandidate.name || profile?.city || String(cityCode),
+              province: provinceCode || cityCandidate.province || '',
+              // preserve other PSGC-like fields where useful
+              city_id: cityCandidate.city_id ?? cityCandidate.cityId ?? undefined,
+              code_correspondence: cityCandidate.code_correspondence ?? cityCandidate.codeCorrespondence ?? undefined,
+            };
+            setCities(prev => [tempCity, ...(prev || [])]);
+            // if we narrowed filteredCities earlier, include the temp in filtered list too
+            if (provinceCode) setFilteredCities(prev => [tempCity, ...(prev || [])]);
+          }
+        } else if (!cityCandidate && profile?.city) {
+          // No PSGC candidate found; try to match by normalized name in the full city dataset
+          const normalize = (s: any) => (s === undefined || s === null) ? '' : String(s).toLowerCase().replace(/\b(city of|municipality of|city|municipality)\b/g, '').replace(/[^a-z0-9]/g, '').trim();
+          const profileCityNorm = normalize(profile.city);
+          const foundByName = (cData || []).find((c: any) => normalize(c.name) === profileCityNorm || normalize(c.city_name) === profileCityNorm || String(c.code) === String(profile.city) || String(c.city_id) === String(profile.city));
+          if (foundByName) {
+            finalCityCode = foundByName.code ?? String(foundByName.city_id ?? foundByName.code);
+          } else {
+            // As a last resort add a temporary option using the raw profile.city string as the code so Select can display it
+            const tempCode = String(profile.city);
+            const tempCity = { code: tempCode, name: profile.city, province: provinceCode || '' };
+            setCities(prev => [tempCity, ...(prev || [])]);
+            if (provinceCode) setFilteredCities(prev => [tempCity, ...(prev || [])]);
+            finalCityCode = tempCode;
+          }
+        }
+
+        // Apply defaults to form data and first detail using the resolved finalCityCode
+        setFormData(prev => {
+          const next = { ...prev, region: regionCode, province: provinceCode, city_municipality: finalCityCode };
+          console.debug('Applied form defaults', { next });
+          return next;
+        });
+        setDetails(prev => {
+          const copy = [...prev];
+          if (copy.length === 0) copy.push({ region: regionCode, province: provinceCode, city_municipality: finalCityCode, barangay: '' });
+          else copy[0] = { ...copy[0], region: regionCode, province: provinceCode, city_municipality: finalCityCode };
+          console.debug('Applied detail defaults', { details: copy });
+          return copy;
+        });
+
+        // Pre-filter dependent selects
+        if (regionCode) setFilteredProvinces(pData.filter((p: any) => String(p.region) === String(regionCode)));
+        if (provinceCode) setFilteredCities(cData.filter((c: any) => String(c.province) === String(provinceCode)));
+        if (cityCode) setFilteredBarangays(bData.filter((b: any) => String(b.city) === String(cityCode)));
+      } catch (e) {
+        // ignore
+      }
+    })();
   }, []);
 
   const handleDisasterTypeChange = (value: string) => {
@@ -352,9 +562,14 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             <CardTitle>Add Incident Detail Report</CardTitle>
             <CardDescription>Submit detailed information about the incident impact in your area</CardDescription>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setShowDebugPanel(s => !s)}>
+              Debug
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent>
@@ -494,9 +709,23 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
                           <SelectValue placeholder="Select city/municipality" />
                         </SelectTrigger>
                         <SelectContent>
-                          {filteredCits.map((c) => (
-                            <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                          ))}
+                          {
+                            // If the currently selected city code is not present in filteredCits, show a temporary option so the Select can display it
+                            ((): any => {
+                              const currentVal = d.city_municipality;
+                              const inList = filteredCits.some((c: any) => String(c.code) === String(currentVal));
+                              if (currentVal && !inList) {
+                                // find a label from the full cities list or fallback to profile value or the raw code
+                                const labelFromAll = (cities || []).find((c: any) => String(c.code) === String(currentVal) || String(c.city_id) === String(currentVal))?.name;
+                                const label = labelFromAll || profileState?.city || String(currentVal);
+                                return [
+                                  <SelectItem key={`tmp-${currentVal}`} value={currentVal}>{label}</SelectItem>,
+                                  ...(filteredCits.map((c: any) => (<SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>)))
+                                ];
+                              }
+                              return filteredCits.map((c: any) => (<SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>));
+                            })()
+                          }
                         </SelectContent>
                       </Select>
                     </div>
@@ -584,6 +813,40 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
               Submit for Validation
             </Button>
           </div>
+
+          {showDebugPanel && (
+            <div className="mt-4 p-4 border rounded bg-gray-50 text-sm">
+              <h4 className="font-medium mb-2">Match Debug Panel</h4>
+              <div className="grid grid-cols-2 gap-4 mb-2">
+                <div>
+                  <div className="font-semibold">Profile</div>
+                  <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify(profileState, null, 2)}</pre>
+                </div>
+                <div>
+                  <div className="font-semibold">Form State</div>
+                  <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify(formData, null, 2)}</pre>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4 mb-2">
+                <div>
+                  <div className="font-semibold">Cities (first 50)</div>
+                  <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify((cities||[]).slice(0,50), null, 2)}</pre>
+                </div>
+                <div>
+                  <div className="font-semibold">Filtered Cities</div>
+                  <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify(filteredCities || [], null, 2)}</pre>
+                </div>
+              </div>
+              <div>
+                <div className="font-semibold">Match Attempts</div>
+                <pre className="whitespace-pre-wrap max-h-56 overflow-auto">{JSON.stringify(debugMatches, null, 2)}</pre>
+              </div>
+              <div className="mt-2">
+                <div className="font-semibold">Details blocks</div>
+                <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify(details, null, 2)}</pre>
+              </div>
+            </div>
+          )}
         </form>
       </CardContent>
     </Card>

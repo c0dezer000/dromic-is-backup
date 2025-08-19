@@ -126,18 +126,39 @@ export async function GET(request: NextRequest) {
       }
 
       const incidentIds = matchingDetails.map((d: any) => d.incident_id).filter(Boolean);
-      if (incidentIds.length === 0) {
-        console.log(`No incidents found for resolved municipality candidates: ${JSON.stringify(candidates)}`);
-        return NextResponse.json([]);
-      }
 
+      // Option A: LGU users should only see incidents they created.
+      // To avoid accidentally returning FO parent incidents when incident_details matching
+      // yields parent IDs (details are moved to parent during merge), always return
+      // incidents where created_by equals the current LGU user. This ensures LGU users
+      // still see and can edit their original reports (including ones marked merged).
       incidents = await db.incident.findMany({
-        where: { id: { in: incidentIds } },
+        where: { created_by: session.user.id },
         include: {
           account_incident_created_byToaccount: {
             include: {
               profile: true,
               user_level: true
+            }
+          },
+          // Keep merge relationships for dashboard (but LGU only sees their own incidents)
+          merged_incidents: true,
+          parent_incident: {
+            select: {
+              id: true,
+              incident_name: true,
+            }
+          },
+          account_incident_merged_byToaccount: {
+            select: {
+              id: true,
+              username: true,
+              profile: {
+                select: {
+                  firstname: true,
+                  lastname: true,
+                }
+              }
             }
           }
         },
@@ -183,7 +204,7 @@ export async function GET(request: NextRequest) {
           ]);
           console.log(`Trying FO region candidates (batch): ${JSON.stringify(candLimit)}`);
           matchingDetails = await db.incident_details.findMany({
-            where: { OR: orConditions },
+            where: { OR: orConditions as any },
             select: { incident_id: true, region: true },
             take: 5000,
           });
@@ -234,6 +255,26 @@ export async function GET(request: NextRequest) {
               profile: true,
               user_level: true
             }
+          },
+          // Include merge relationships for FO dashboard
+          merged_incidents: true,
+          parent_incident: {
+            select: {
+              id: true,
+              incident_name: true,
+            }
+          },
+          account_incident_merged_byToaccount: {
+            select: {
+              id: true,
+              username: true,
+              profile: {
+                select: {
+                  firstname: true,
+                  lastname: true,
+                }
+              }
+            }
           }
         },
         orderBy: { reported_datetime: 'desc' },
@@ -248,6 +289,26 @@ export async function GET(request: NextRequest) {
               profile: true,
               user_level: true
             }
+          },
+          // Include merge relationships for all users
+          merged_incidents: true,
+          parent_incident: {
+            select: {
+              id: true,
+              incident_name: true,
+            }
+          },
+          account_incident_merged_byToaccount: {
+            select: {
+              id: true,
+              username: true,
+              profile: {
+                select: {
+                  firstname: true,
+                  lastname: true,
+                }
+              }
+            }
           }
         },
         orderBy: { reported_datetime: 'desc' },
@@ -257,11 +318,13 @@ export async function GET(request: NextRequest) {
   // Get incident details for all incidents
     const incidentIds = incidents.map((incident: any) => incident.id);
     // Fetch incident details including damaged houses assessments so the UI can autopopulate those fields
+    // Fetch details that belong to the incident OR were originally created for the incident
     const incidentDetails = await db.incident_details.findMany({
       where: {
-        incident_id: {
-          in: incidentIds
-        }
+        OR: [
+          { incident_id: { in: incidentIds } },
+          { original_incident_id: { in: incidentIds } }
+        ]
       },
       include: {
         incident_damaged_houses_assessment: true,
@@ -269,13 +332,29 @@ export async function GET(request: NextRequest) {
     });
 
     // Aggregate affected families and individuals per incident
+    // Map details to incidents. For moved details (incident now points to parent but original_incident_id set),
+    // include them under the original incident id so LGU child incidents keep their original totals.
     const incidentDetailsByIncident = incidentDetails.reduce((acc: Record<string, any[]>, detail: any) => {
-      if (!acc[detail.incident_id]) acc[detail.incident_id] = [];
-      acc[detail.incident_id].push(detail);
+      const pushTo = (key: any, item: any) => {
+        if (!key) return;
+        if (!acc[key]) acc[key] = [];
+        acc[key].push(item);
+      };
+
+      // Always attach by current incident_id (so parent aggregates include moved details)
+      pushTo(detail.incident_id, detail);
+
+      // If this detail was originally created for a different incident (child), attach it there too
+      if (detail.original_incident_id && detail.original_incident_id !== detail.incident_id) {
+        pushTo(detail.original_incident_id, detail);
+      }
+
       return acc;
     }, {} as Record<string, any[]>);
 
-    const incidentsWithTotals = incidents.map((incident: any) => {
+  // Build a computed fallback block for each incident so UI can show location/summary/totals
+  // even when details were moved during merging. This avoids DB schema changes.
+  const incidentsWithTotals = incidents.map((incident: any) => {
       let details = (incidentDetailsByIncident[incident.id] || []).map((d: any) => {
         // Merge damaged houses assessment (if any) onto the detail object for easier UI consumption
         const copy = { ...d };
@@ -307,6 +386,16 @@ export async function GET(request: NextRequest) {
       const total_affected_families = nonEmptyDetails.reduce((sum: number, d: any) => sum + (d.affected_families || 0), 0);
       const total_affected_individuals = nonEmptyDetails.reduce((sum: number, d: any) => sum + (d.affected_individuals || 0), 0);
 
+      // Compute fallback location and summary from the first non-empty detail belonging to this incident
+      const fallbackDetail = nonEmptyDetails.find((d: any) => d.original_incident_id === incident.id) || nonEmptyDetails[0] || null;
+      const fallbackLocation = fallbackDetail ? {
+        region: fallbackDetail.region || null,
+        province: fallbackDetail.province || null,
+        city_municipality: fallbackDetail.city_municipality || null,
+        barangay: fallbackDetail.barangay || null,
+      } : null;
+      const fallbackSummary = fallbackDetail?.summary ?? incident.summary ?? null;
+
       // Location normalization
       function normalizeLocation(loc: any, preferObjectForRegion = false) {
         if (!loc) return '';
@@ -325,21 +414,31 @@ export async function GET(request: NextRequest) {
 
       return {
         ...incident,
-  // include the related incident_details so front-end viewers can autopopulate fields
-  incident_details: nonEmptyDetails,
-  // helpful counts for summary UI
-  total_details: nonEmptyDetails.length,
-  validated_details: nonEmptyDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() === 'validated').length,
-  pending_details: nonEmptyDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
+        // include the related incident_details so front-end viewers can autopopulate fields
+        incident_details: nonEmptyDetails,
+        // helpful counts for summary UI
+        total_details: nonEmptyDetails.length,
+        validated_details: nonEmptyDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() === 'validated').length,
+        pending_details: nonEmptyDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
         total_affected_families,
         total_affected_individuals,
-  // Return incident.region as an object { name: 'Region I (Ilocos Region)' } when stored that way
-  region: normalizeLocation(incident.region, true),
+        // Return incident.region as an object { name: 'Region I (Ilocos Region)' } when stored that way
+        region: normalizeLocation(incident.region, true),
         province: normalizeLocation(incident.province),
         city_municipality: normalizeLocation(incident.city_municipality),
         barangay: normalizeLocation(incident.barangay),
         created_by_name,
         created_by_office,
+        // computed fallback block for UI when incident record lacks location/totals
+        _computed: {
+          fallbackLocation,
+          fallbackSummary,
+          totals: {
+            detailsCount: nonEmptyDetails.length,
+            affectedFamilies: total_affected_families,
+            affectedIndividuals: total_affected_individuals,
+          }
+        }
       };
     });
 
@@ -389,6 +488,22 @@ export async function POST(request: NextRequest) {
       return { name: key };
     };
 
+    // Determine if submitter is LGU and load profile fallbacks so LGU doesn't have to pick region/province/municipality
+    const position = (session.user?.userLevel?.position || '').toString().toLowerCase();
+    const isLGU = position === 'lgu' || position.includes('lgu') || position.includes('local');
+    let submitterProfile: any = null;
+    if (isLGU) {
+      if (session.user.profileId) {
+        submitterProfile = await db.profile.findUnique({ where: { id: session.user.profileId } });
+      } else if ((session.user as any).profile) {
+        submitterProfile = (session.user as any).profile;
+      }
+    }
+
+    const fallbackRegion = submitterProfile?.region || submitterProfile?.region_name || null;
+    const fallbackProvince = submitterProfile?.province || submitterProfile?.province_name || null;
+    const fallbackCityMunicipality = submitterProfile?.city || submitterProfile?.city_name || submitterProfile?.city_municipality || null;
+
   // Create new incident first
     const incidentId = crypto.randomUUID();
     const incident = await db.incident.create({
@@ -405,7 +520,8 @@ export async function POST(request: NextRequest) {
         created_by: session.user.id,
         created_at: now,
         // Persist region as an object with a `name` property formatted like: "Region I (Ilocos Region)"
-        region: buildRegionObject(body.region, body.region_name),
+  // If LGU and region not provided in body, use submitter profile region
+  region: buildRegionObject(body.region || (isLGU ? fallbackRegion : undefined), body.region_name || (isLGU ? fallbackRegion : undefined)),
         // Persist subcategory on incident level as well (client uses 'subcategory')
         sub_category: body.subcategory || null,
       }
@@ -425,14 +541,19 @@ export async function POST(request: NextRequest) {
         || (!!(d.summary || '').toString().trim());
       if (!hasMeaningful) return null;
 
-      const det = await db.incident_details.create({
+    // Derive detail-level location values; prefer explicit detail values, then body-level, then LGU profile fallbacks
+    const detailRegionRaw = d.region || d.region_name || body.region || body.region_name || (isLGU ? fallbackRegion : null);
+    const detailProvince = d.province_name || d.province || body.province_name || body.province || (isLGU ? fallbackProvince : null);
+    const detailCity = d.city_name || d.city || body.city_name || body.city || (isLGU ? fallbackCityMunicipality : null);
+
+    const det = await db.incident_details.create({
         data: {
           id: crypto.randomUUID(),
           incident_id: incidentId,
-          // Store region as string in incident_details (schema uses string for details). Use the formatted name when possible.
-          region: (buildRegionObject(d.region, d.region_name)?.name) || null,
-          province: d.province_name || d.province || null,
-          city_municipality: d.city_name || d.city || null,
+      // Store region as string in incident_details (schema uses string for details). Use the formatted name when possible.
+      region: (buildRegionObject(detailRegionRaw, detailRegionRaw)?.name) || null,
+      province: detailProvince || null,
+      city_municipality: detailCity || null,
           barangay: d.barangay_name || d.barangay || null,
           affected_families: d.affected_families || 0,
           affected_individuals: d.affected_individuals || 0,

@@ -584,7 +584,7 @@ function IncidentInlineViewer({
         <div>
           <h4 className="text-lg font-semibold text-gray-800">Incident Details</h4>
           <p className="text-sm text-gray-500">
-            Reported: {d.reported_datetime ? new Date(d.reported_datetime).toLocaleString() : 'Unknown'}
+            Reported: {d.reported_datetime ? new Date(d.reported_datetime).toLocaleString() : (d._computed?.fallbackSummary ? 'See details' : 'Unknown')}
           </p>
         </div>
         <Button 
@@ -746,6 +746,10 @@ function IncidentInlineViewer({
                     <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.city_municipality || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.city_municipality`, e.target.value)} disabled={!detail.province}>
                       <option value="">Select City/Municipality</option>
                       {filteredCits.map((c) => (<option key={c.code} value={c.code}>{c.name}</option>))}
+                      {/* If the detail has a selected city code/name not present in filtered list, include it so the select displays the value */}
+                      {detail.city_municipality && !filteredCits.find((x: any) => x.code === detail.city_municipality) ? (
+                        <option key={`tmp-city-${detail.city_municipality}`} value={detail.city_municipality}>{detail.city_municipality}</option>
+                      ) : null}
                     </select>
                   </div>
                   <div>
@@ -753,6 +757,9 @@ function IncidentInlineViewer({
                     <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.barangay || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.barangay`, e.target.value)} disabled={!detail.city_municipality}>
                       <option value="">Select Barangay</option>
                       {filteredBrgys.map((b) => (<option key={b.code} value={b.code}>{b.name}</option>))}
+                      {detail.barangay && !filteredBrgys.find((x: any) => x.code === detail.barangay) ? (
+                        <option key={`tmp-brgy-${detail.barangay}`} value={detail.barangay}>{detail.barangay}</option>
+                      ) : null}
                     </select>
                   </div>
                 </div>
