@@ -34,6 +34,17 @@ interface IncidentDataTableProps {
 const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => {
   const [isGenerating, setIsGenerating] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<string>('ALL') // ALL | INITIAL | PROGRESS | FIRST_AND_FINAL | TERMINAL
+  const NEW_THRESHOLD_MS = 24 * 60 * 60 * 1000 // 24 hours
+  const isNewIncident = (inc: any) => {
+    try {
+      if (!inc?.reported_datetime) return false
+      const diff = Date.now() - new Date(inc.reported_datetime).getTime()
+      return diff >= 0 && diff <= NEW_THRESHOLD_MS
+    } catch {
+      return false
+    }
+  }
 
   function toggleExpand(id: string) {
     setExpandedId((prev) => (prev === id ? null : id))
@@ -81,9 +92,33 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
       toast.error('An error occurred while deleting the incident');
     }
   }
+  const filteredIncidents = incidents.filter(i => activeTab === 'ALL' || ((i.report_type||'').toUpperCase() === activeTab))
+  const tabs = [
+    { key: 'ALL', label: `All (${incidents.length})` },
+    { key: 'INITIAL', label: `Initial (${incidents.filter(i => (i.report_type||'').toUpperCase() === 'INITIAL').length})` },
+    { key: 'PROGRESS', label: `Progress (${incidents.filter(i => (i.report_type||'').toUpperCase() === 'PROGRESS').length})` },
+    { key: 'FIRST_AND_FINAL', label: `First & Final (${incidents.filter(i => (i.report_type||'').toUpperCase() === 'FIRST_AND_FINAL').length})` },
+    { key: 'TERMINAL', label: `Terminal (${incidents.filter(i => (i.report_type||'').toUpperCase() === 'TERMINAL').length})` },
+  ]
+
   return (
     <div className="space-y-4">
-      {incidents.map((incident) => {
+      {/* Tabs / quick filters for report types */}
+      <div className="flex items-center gap-2 mb-2">
+        {tabs.map(t => (
+          <Button
+            key={t.key}
+            variant={activeTab === t.key ? 'default' : 'ghost'}
+            size="sm"
+            onClick={() => setActiveTab(t.key)}
+          >
+            {t.label}
+          </Button>
+        ))}
+      </div>
+
+  {/* Filtered list */}
+  {filteredIncidents.map((incident) => {
         // Ensure incident.incident_name is always a string
         let incidentName = 'Unknown Incident';
         if (typeof incident.incident_name === 'string') {
@@ -125,7 +160,10 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
           <Card key={incident.id} className="border rounded-lg mb-2">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-xl font-semibold flex items-center gap-2">
-                {incidentName}
+                <div className="flex items-center gap-2">
+                  <span>{incidentName}</span>
+                  {isNewIncident(incident) ? <Badge variant="destructive" className="ml-1">New</Badge> : null}
+                </div>
                 {incident.overall_status === 'Active' ? <AlertTriangle className="h-4 w-4 text-red-500" /> : null}
                 {incident.overall_status === 'Monitoring' ? <Clock className="h-4 w-4 text-yellow-500" /> : null}
                 {incident.overall_status === 'Resolved' ? <CheckCircle className="h-4 w-4 text-green-500" /> : null}
@@ -199,7 +237,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
             </CardContent>
           </Card>
         );
-      })}
+  })}
       {incidents.length === 0 && (
         <div className="text-center py-8 text-gray-500">
           <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-gray-300" />
@@ -250,6 +288,7 @@ function IncidentInlineViewer({
   const [saving, setSaving] = useState(false)
   const [data, setData] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
+  const [unmergeLoadingMap, setUnmergeLoadingMap] = useState<Record<string, boolean>>({})
   
   // Location data states
   const [regions, setRegions] = useState<any[]>([])
@@ -576,7 +615,15 @@ function IncidentInlineViewer({
 
   const d = data
   const dd = d.incident_details?.[0] || {}
-  const detailEntries = (d.incident_details || []).map((det: any, idx: number) => ({ det, idx }))
+
+  // Group incident details by the original LGU incident they were filed under
+  const groups: Record<string, { original_incident_name: string; items: Array<{ det: any; idx: number }> }> = {}
+  ;(d.incident_details || []).forEach((det: any, idx: number) => {
+    const key = det.original_incident_id || det.incident_id || det.incidentId || `__local_${idx}`
+    const name = det.original_incident_name || det.original_incident || det.originalIncidentName || ''
+    if (!groups[key]) groups[key] = { original_incident_name: name, items: [] }
+    groups[key].items.push({ det, idx })
+  })
 
   return (
     <div className="mt-4 p-6 bg-gray-50 border-t border-gray-200 rounded-b-lg">
@@ -694,112 +741,165 @@ function IncidentInlineViewer({
             </Button>
           </div>
 
-          {detailEntries.filter(({ det }: any) => isRenderableDetail(det)).map(({ det: detail, idx: originalIdx }: any, visibleIdx: number) => {
-            const filteredProvs = provinces.filter((p: any) => p.region === detail.region)
-            const filteredCits = cities.filter((c: any) => c.province === detail.province)
-            let filteredBrgys = barangays.filter((b: any) => b.city === detail.city_municipality)
-            // Fallback: if no barangays matched the city but the detail has a barangay value (code or name),
-            // try to find that barangay and include it so the select control displays the saved value.
-            if ((filteredBrgys.length === 0) && detail.barangay) {
-              const found = barangays.find((b: any) => b.code === detail.barangay || b.name.toString().trim().toLowerCase() === detail.barangay.toString().trim().toLowerCase())
-              if (found) filteredBrgys = [found]
-            }
-
+          {Object.keys(groups).map((groupKey) => {
+            const group = groups[groupKey]
+            const visibleItems = group.items.filter(({ det }) => isRenderableDetail(det))
             return (
-              <div key={originalIdx} className="mb-6 p-4 border rounded-md bg-white">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="font-medium">Affected Barangay #{visibleIdx + 1}</div>
-                  <div className="flex items-center gap-2">
-                    {visibleIdx > 0 && (
-                      <Button variant="destructive" size="sm" onClick={() => {
-                        setData((prev: any) => {
-                          const copy = JSON.parse(JSON.stringify(prev || {}))
-                          copy.incident_details = (copy.incident_details || []).filter((_: any, i: number) => i !== originalIdx)
-                          return copy
-                        })
-                      }}>Remove</Button>
-                    )}
-                  </div>
+              <div key={groupKey} className="mb-4">
+                <div className="mb-3 p-2 bg-gray-100 rounded">
+                  <div className="text-sm font-medium">Filed by LGU: {group.original_incident_name || d.incident_name || '—'}</div>
                 </div>
+                {visibleItems.map(({ det: detail, idx: originalIdx }: any, idxWithinGroup: number) => {
+                  const filteredProvs = provinces.filter((p: any) => p.region === detail.region)
+                  const filteredCits = cities.filter((c: any) => c.province === detail.province)
+                  let filteredBrgys = barangays.filter((b: any) => b.city === detail.city_municipality)
+                  if ((filteredBrgys.length === 0) && detail.barangay) {
+                    const found = barangays.find((b: any) => b.code === detail.barangay || b.name.toString().trim().toLowerCase() === detail.barangay.toString().trim().toLowerCase())
+                    if (found) filteredBrgys = [found]
+                  }
 
-                <div className="mb-2">
-                  <h6 className="text-sm font-medium text-gray-700 mb-1">Location Information</h6>
-                </div>
+                  return (
+                    <div key={originalIdx} className="mb-6 p-4 border rounded-md bg-white">
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="font-medium">Affected Barangay #{idxWithinGroup + 1}</div>
+                        <div className="flex items-center gap-2">
+                          {(() => {
+                            // Prefer to unmerge to the original child incident id when present.
+                            // If the detail carries `original_incident_id`, that is the LGU incident id
+                            // we should target for unmerge; otherwise fallback to incident_id which may
+                            // point to a parent container.
+                            const parentId = detail.original_incident_id || detail.incident_id || detail.incidentId || detail.parentIncidentId || ''
+                            const isMerged = !!(detail.original_incident_id || detail.merged_into || detail.incident_id || detail.incidentId)
+                            // Show the button if the item is merged (allow unmerge on first-in-group) OR if it's not the first visible item
+                            const shouldShowButton = isMerged || idxWithinGroup > 0
+                            if (!shouldShowButton) return null
+                            const btnLabel = isMerged ? (unmergeLoadingMap[parentId] ? 'Unmerging...' : 'Unmerge') : 'Remove'
+                            const handleClick = async () => {
+                                if (isMerged) {
+                                  const ok = window.confirm('Unmerge this incident? This will attempt to restore the original incident(s).')
+                                  if (!ok) return
+                                  try {
+                                    setUnmergeLoadingMap(s => ({ ...s, [parentId]: true }))
+                                    const res = await fetch(`/api/incidents/merge?incidentId=${encodeURIComponent(parentId)}`, { method: 'DELETE' })
+                                    const body = await res.json().catch(() => null)
+                                    if (!res.ok) {
+                                      console.error('Failed to unmerge', body)
+                                      toast.error('Failed to unmerge incident')
+                                      return
+                                    }
+                                    toast.success('Unmerge successful')
+                                    try {
+                                      const r = await fetch(`/api/incidents/${incidentId}`)
+                                      if (r.ok) {
+                                        const json = await r.json().catch(() => null)
+                                        if (json) setData(json)
+                                      }
+                                    } catch (e) {
+                                      console.error('Failed to refresh incident after unmerge', e)
+                                    }
+                                  } catch (e) {
+                                    console.error('Unmerge error', e)
+                                    toast.error('Unmerge failed')
+                                  } finally {
+                                    setUnmergeLoadingMap(s => ({ ...s, [parentId]: false }))
+                                  }
+                                } else {
+                                  setData((prev: any) => {
+                                    const copy = JSON.parse(JSON.stringify(prev || {}))
+                                    copy.incident_details = (copy.incident_details || []).filter((_: any, i: number) => i !== originalIdx)
+                                    return copy
+                                  })
+                                }
+                              }
+                            return (
+                              <Button variant="destructive" size="sm" onClick={handleClick}>
+                                {btnLabel}
+                              </Button>
+                            )
+                          })()}
+                        </div>
+                      </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-600 mb-1">Region</label>
-                    <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.region || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.region`, e.target.value)}>
-                      <option value="">Select Region</option>
-                      {regions.map((r) => (<option key={r.code} value={r.code}>{r.name}</option>))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-600 mb-1">Province</label>
-                    <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.province || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.province`, e.target.value)} disabled={!detail.region}>
-                      <option value="">Select Province</option>
-                      {filteredProvs.map((p) => (<option key={p.code} value={p.code}>{p.name}</option>))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-600 mb-1">City/Municipality</label>
-                    <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.city_municipality || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.city_municipality`, e.target.value)} disabled={!detail.province}>
-                      <option value="">Select City/Municipality</option>
-                      {filteredCits.map((c) => (<option key={c.code} value={c.code}>{c.name}</option>))}
-                      {/* If the detail has a selected city code/name not present in filtered list, include it so the select displays the value */}
-                      {detail.city_municipality && !filteredCits.find((x: any) => x.code === detail.city_municipality) ? (
-                        <option key={`tmp-city-${detail.city_municipality}`} value={detail.city_municipality}>{detail.city_municipality}</option>
-                      ) : null}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-600 mb-1">Barangay</label>
-                    <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.barangay || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.barangay`, e.target.value)} disabled={!detail.city_municipality}>
-                      <option value="">Select Barangay</option>
-                      {filteredBrgys.map((b) => (<option key={b.code} value={b.code}>{b.name}</option>))}
-                      {detail.barangay && !filteredBrgys.find((x: any) => x.code === detail.barangay) ? (
-                        <option key={`tmp-brgy-${detail.barangay}`} value={detail.barangay}>{detail.barangay}</option>
-                      ) : null}
-                    </select>
-                  </div>
-                </div>
+                      <div className="mb-2">
+                        <h6 className="text-sm font-medium text-gray-700 mb-1">Location Information</h6>
+                      </div>
 
-                <div className="mt-4">
-                  <h6 className="text-sm font-medium text-gray-700 mb-2">Affected Population</h6>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-sm text-gray-600 mb-1">Affected Families</label>
-            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.affected_families ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.affected_families`, Number(e.target.value))} />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-600 mb-1">Affected Individuals</label>
-            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.affected_individuals ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.affected_individuals`, Number(e.target.value))} />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-600 mb-1">4Ps Families</label>
-            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.families_4ps ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.families_4ps`, Number(e.target.value))} />
-                    </div>
-                  </div>
-                </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <div>
+                          <label className="block text-xs text-gray-600 mb-1">Region</label>
+                          <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.region || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.region`, e.target.value)}>
+                            <option value="">Select Region</option>
+                            {regions.map((r) => (<option key={r.code} value={r.code}>{r.name}</option>))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-600 mb-1">Province</label>
+                          <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.province || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.province`, e.target.value)} disabled={!detail.region}>
+                            <option value="">Select Province</option>
+                            {filteredProvs.map((p) => (<option key={p.code} value={p.code}>{p.name}</option>))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-600 mb-1">City/Municipality</label>
+                          <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.city_municipality || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.city_municipality`, e.target.value)} disabled={!detail.province}>
+                            <option value="">Select City/Municipality</option>
+                            {filteredCits.map((c) => (<option key={c.code} value={c.code}>{c.name}</option>))}
+                            {detail.city_municipality && !filteredCits.find((x: any) => x.code === detail.city_municipality) ? (
+                              <option key={`tmp-city-${detail.city_municipality}`} value={detail.city_municipality}>{detail.city_municipality}</option>
+                            ) : null}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-600 mb-1">Barangay</label>
+                          <select className="w-full border rounded-md px-3 py-2 text-sm" value={detail.barangay || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.barangay`, e.target.value)} disabled={!detail.city_municipality}>
+                            <option value="">Select Barangay</option>
+                            {filteredBrgys.map((b) => (<option key={b.code} value={b.code}>{b.name}</option>))}
+                            {detail.barangay && !filteredBrgys.find((x: any) => x.code === detail.barangay) ? (
+                              <option key={`tmp-brgy-${detail.barangay}`} value={detail.barangay}>{detail.barangay}</option>
+                            ) : null}
+                          </select>
+                        </div>
+                      </div>
 
-                <div className="mt-4">
-                  <h6 className="text-sm font-medium text-gray-700 mb-2">Damaged Houses Assessment</h6>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm text-gray-600 mb-1">Partially Damaged Houses</label>
-            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.partially_damaged ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.partially_damaged`, Number(e.target.value))} />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-gray-600 mb-1">Totally Damaged Houses</label>
-            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.totally_damaged ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.totally_damaged`, Number(e.target.value))} />
-                    </div>
-                  </div>
-                </div>
+                      <div className="mt-4">
+                        <h6 className="text-sm font-medium text-gray-700 mb-2">Affected Population</h6>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div>
+                            <label className="block text-sm text-gray-600 mb-1">Affected Families</label>
+                            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.affected_families ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.affected_families`, Number(e.target.value))} />
+                          </div>
+                          <div>
+                            <label className="block text-sm text-gray-600 mb-1">Affected Individuals</label>
+                            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.affected_individuals ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.affected_individuals`, Number(e.target.value))} />
+                          </div>
+                          <div>
+                            <label className="block text-sm text-gray-600 mb-1">4Ps Families</label>
+                            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.families_4ps ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.families_4ps`, Number(e.target.value))} />
+                          </div>
+                        </div>
+                      </div>
 
-                <div className="mt-3">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Summary</label>
-          <textarea className="w-full border rounded-md px-3 py-2 text-sm" rows={3} value={detail.summary || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.summary`, e.target.value)} />
-                </div>
+                      <div className="mt-4">
+                        <h6 className="text-sm font-medium text-gray-700 mb-2">Damaged Houses Assessment</h6>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm text-gray-600 mb-1">Partially Damaged Houses</label>
+                            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.partially_damaged ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.partially_damaged`, Number(e.target.value))} />
+                          </div>
+                          <div>
+                            <label className="block text-sm text-gray-600 mb-1">Totally Damaged Houses</label>
+                            <input type="number" min="0" className="w-full border rounded-md px-3 py-2 text-sm" value={detail.totally_damaged ?? 0} onChange={(e) => updateField(`incident_details.${originalIdx}.totally_damaged`, Number(e.target.value))} />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Summary</label>
+                        <textarea className="w-full border rounded-md px-3 py-2 text-sm" rows={3} value={detail.summary || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.summary`, e.target.value)} />
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )
           })}

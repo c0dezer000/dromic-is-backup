@@ -49,8 +49,22 @@ async function hydrateIncident(id: string) {
     }
   })
 
+  // Enrich details with original incident name where applicable (so FO can show LGU's title)
+  const originalIds = Array.from(new Set(mappedDetails.map((d: any) => d.original_incident_id).filter(Boolean)));
+  let originalNameMap: Record<string, string> = {};
+  if (originalIds.length > 0) {
+    const originals = await db.incident.findMany({ where: { id: { in: originalIds } }, select: { id: true, incident_name: true } });
+    originalNameMap = originals.reduce((m: Record<string, string>, o: any) => { m[o.id] = o.incident_name || ''; return m }, {});
+  }
+
+  const mappedDetailsWithOriginalName = mappedDetails.map((d: any) => {
+    const persisted = d.sub_incident_name || null
+    const lookedUp = d.original_incident_id ? (originalNameMap[d.original_incident_id] || null) : null
+    return { ...d, original_incident_name: persisted || lookedUp }
+  });
+
   // Filter out truly empty details (no location, zero counts, no summary)
-  const nonEmptyDetails = mappedDetails.filter((det: any) => {
+  const nonEmptyDetails = mappedDetailsWithOriginalName.filter((det: any) => {
     const isBlank = (v: any) => v == null || String(v).trim() === ''
     const missingBarangay = isBlank(det.barangay)
     const zeroNums = Number(det.affected_families || 0) === 0
@@ -273,7 +287,9 @@ export async function PUT(req: NextRequest, context: { params: { id: string } })
       if ('province' in body || 'province_name' in body) detailUpdateData.province = body.province_name || body.province || null
       if ('city' in body || 'city_name' in body || 'city_municipality' in body) detailUpdateData.city_municipality = body.city_name || body.city || body.city_municipality || null
       if ('barangay' in body || 'barangay_name' in body) detailUpdateData.barangay = body.barangay_name || body.barangay || null
-      if ('summary' in body) detailUpdateData.summary = body.summary || null
+  if ('summary' in body) detailUpdateData.summary = body.summary || null
+  // Propagate LGU incident name to moved detail rows so FO views reflect updates
+  if ('incident_name' in body) detailUpdateData.sub_incident_name = body.incident_name ?? null
 
       if (Object.keys(detailUpdateData).length > 0) {
         await db.incident_details.updateMany({
@@ -448,7 +464,9 @@ export async function PUT(req: NextRequest, context: { params: { id: string } })
         if ('province' in body || 'province_name' in body) detailUpdateData.province = body.province_name || body.province || null
         if ('city' in body || 'city_name' in body || 'city_municipality' in body) detailUpdateData.city_municipality = body.city_name || body.city || body.city_municipality || null
         if ('barangay' in body || 'barangay_name' in body) detailUpdateData.barangay = body.barangay_name || body.barangay || null
-        if ('summary' in body) detailUpdateData.summary = body.summary || null
+  if ('summary' in body) detailUpdateData.summary = body.summary || null
+  // Propagate LGU incident name to moved detail rows so FO views reflect updates
+  if ('incident_name' in body) detailUpdateData.sub_incident_name = body.incident_name ?? null
 
         if (Object.keys(detailUpdateData).length > 0) {
           await db.incident_details.updateMany({

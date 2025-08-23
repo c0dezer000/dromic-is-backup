@@ -63,9 +63,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
   const [filteredProvinces, setFilteredProvinces] = useState<any[]>([]);
   const [filteredCities, setFilteredCities] = useState<any[]>([]);
   const [filteredBarangays, setFilteredBarangays] = useState<any[]>([]);
-  // Debug panel state to inspect how profile location matching was attempted
-  const [showDebugPanel, setShowDebugPanel] = useState(false);
-  const [debugMatches, setDebugMatches] = useState<any[]>([]);
+  // Profile state used for auto-fill; debug UI removed for LGU
   const [profileState, setProfileState] = useState<any>(null);
   // Two-step flow state (we'll auto-create parent on submit, no explicit create button needed)
   const [createdIncidentId, setCreatedIncidentId] = useState<string | null>(null);
@@ -265,10 +263,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         debugLog.push({ type: 'city_result', cityCandidates, cityCandidate });
         const cityCode = cityCandidate ? cityCandidate.code : '';
 
-  // Save debug log into state so it can be inspected by the debug panel
-  setDebugMatches(debugLog);
-  // Auto-open debug panel to help inspect why UI didn't pick the city
-  setShowDebugPanel(true);
+  // Save profile for autofill and diagnostics (debug UI removed)
 
         // Ensure the city option exists in our in-memory cities list (Select needs the option to render a selected value)
         let finalCityCode = cityCode;
@@ -563,9 +558,6 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             <CardDescription>Submit detailed information about the incident impact in your area</CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setShowDebugPanel(s => !s)}>
-              Debug
-            </Button>
             <Button variant="ghost" size="sm" onClick={onClose}>
               <X className="h-4 w-4" />
             </Button>
@@ -814,39 +806,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             </Button>
           </div>
 
-          {showDebugPanel && (
-            <div className="mt-4 p-4 border rounded bg-gray-50 text-sm">
-              <h4 className="font-medium mb-2">Match Debug Panel</h4>
-              <div className="grid grid-cols-2 gap-4 mb-2">
-                <div>
-                  <div className="font-semibold">Profile</div>
-                  <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify(profileState, null, 2)}</pre>
-                </div>
-                <div>
-                  <div className="font-semibold">Form State</div>
-                  <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify(formData, null, 2)}</pre>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4 mb-2">
-                <div>
-                  <div className="font-semibold">Cities (first 50)</div>
-                  <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify((cities||[]).slice(0,50), null, 2)}</pre>
-                </div>
-                <div>
-                  <div className="font-semibold">Filtered Cities</div>
-                  <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify(filteredCities || [], null, 2)}</pre>
-                </div>
-              </div>
-              <div>
-                <div className="font-semibold">Match Attempts</div>
-                <pre className="whitespace-pre-wrap max-h-56 overflow-auto">{JSON.stringify(debugMatches, null, 2)}</pre>
-              </div>
-              <div className="mt-2">
-                <div className="font-semibold">Details blocks</div>
-                <pre className="whitespace-pre-wrap max-h-40 overflow-auto">{JSON.stringify(details, null, 2)}</pre>
-              </div>
-            </div>
-          )}
+          {/* Debug panel removed for LGU submission form */}
         </form>
       </CardContent>
     </Card>

@@ -500,8 +500,9 @@ export class IntegrationController {
   }
 
   async _getIncidentDetails(incidentId: string) {
+    // Include details that currently point to this incident OR were originally created for it
     return await db.incident_details.findMany({
-      where: { incident_id: incidentId },
+      where: { OR: [ { incident_id: incidentId }, { original_incident_id: incidentId } ] },
       include: {
         incident_damaged_houses_assessment: true,
         account_incident_details_created_byToaccount: {
@@ -514,8 +515,9 @@ export class IntegrationController {
   }
 
   async _getEvacuationReports(incidentId: string) {
+    // include details that were created for this incident even if they were moved to a parent
     const incidentDetails = await db.incident_details.findMany({
-      where: { incident_id: incidentId },
+      where: { OR: [ { incident_id: incidentId }, { original_incident_id: incidentId } ] },
       select: { id: true }
     });
 
@@ -534,8 +536,9 @@ export class IntegrationController {
   }
 
   async _getAssistanceReports(incidentId: string) {
+    // include details that were created for this incident even if they were moved to a parent
     const incidentDetails = await db.incident_details.findMany({
-      where: { incident_id: incidentId },
+      where: { OR: [ { incident_id: incidentId }, { original_incident_id: incidentId } ] },
       select: { id: true }
     });
 

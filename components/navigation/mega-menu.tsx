@@ -103,6 +103,13 @@ const megaMenuConfig: Record<string, MegaMenuConfig> = {
             href: '/dashboard/incidents/history',
             description: 'Past incident records',
             icon: FileText
+          },
+          {
+            label: 'Merge Incidents',
+            href: '/incidentmanagement/merge',
+            description: 'Merge related incidents',
+            icon: Package,
+            badge: 'New'
           }
         ]
       },

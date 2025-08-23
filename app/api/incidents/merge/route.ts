@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
             merged_by: userId,
             merged_at: now,
             merge_notes: mergeNotes || `Merged into parent incident: ${parent.incident_name}`,
-            original_incident_id: incident.id, // Track original for unmerge
+            // Do not set original_incident_id on the incident row; details carry original_incident_id
             updated_at: now,
           }
         });
@@ -154,6 +154,8 @@ export async function POST(request: NextRequest) {
             merged_at: now,
             merge_notes: mergeNotes || `Details merged from incident: ${incident.incident_name}`,
             original_incident_id: incident.id,
+            // Persist the LGU's original incident name on the moved detail so FO can always show it
+            sub_incident_name: incident.incident_name || null,
             incident_id: parentId, // Point details to parent incident
             updated_at: now,
           }
@@ -185,13 +187,22 @@ export async function POST(request: NextRequest) {
           })
         : { _sum: { partially_damaged: 0, totally_damaged: 0 } };
 
-      // Update parent with aggregated totals (if schema supports these fields)
+      // Persist aggregated totals on the parent so reports/readers see correct numbers
       await tx.incident.update({
         where: { id: parentId },
         data: {
           updated_at: now,
-          last_modified_by: userId,
+          // Use nested relation connect for last-modified account to match Prisma schema
+          account_incident_last_modified_byToaccount: {
+            connect: { id: userId }
+          },
           last_modified_at: now,
+          // Persist sums using actual model field names
+          total_affected_families: detailsAgg._sum.affected_families || 0,
+          total_affected_individuals: detailsAgg._sum.affected_individuals || 0,
+          // total_details_count does not exist on the model; omit it
+          total_partially_damaged: dhaAgg._sum.partially_damaged || 0,
+          total_totally_damaged: dhaAgg._sum.totally_damaged || 0,
         }
       });
 

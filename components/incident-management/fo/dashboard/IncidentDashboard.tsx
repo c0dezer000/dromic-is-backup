@@ -1,14 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from 'react'
+import { signOut } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
 import FOIncidentDataTable from '@/components/incident-management/fo/tables/FOIncidentDataTable'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Checkbox } from '@/components/ui/checkbox'
 
 interface MergeFormData {
   incident_name: string
@@ -20,20 +17,10 @@ interface MergeFormData {
 }
 
 export default function IncidentDashboardFO() {
+  const router = useRouter()
   const [incidents, setIncidents] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState<any>({})
-  const [showMergeDialog, setShowMergeDialog] = useState(false)
-  const [selectedIncidents, setSelectedIncidents] = useState<string[]>([])
-  const [mergeForm, setMergeForm] = useState<MergeFormData>({
-    incident_name: '',
-    disaster_type: '',
-    category: 'Natural Disaster',
-    subcategory: '',
-    summary: '',
-    mergeNotes: ''
-  })
-  const [merging, setMerging] = useState(false)
   const [notification, setNotification] = useState<{type: 'success' | 'error', message: string} | null>(null)
 
   useEffect(() => {
@@ -111,87 +98,22 @@ export default function IncidentDashboardFO() {
     await fetchData()
   }
 
-  const handleIncidentSelection = (incidentId: string, selected: boolean) => {
-    if (selected) {
-      setSelectedIncidents(prev => [...prev, incidentId])
-    } else {
-      setSelectedIncidents(prev => prev.filter(id => id !== incidentId))
-    }
-  }
-
-  const handleMergeSubmit = async () => {
-    if (selectedIncidents.length < 2) {
-      showNotification('error', 'Please select at least 2 incidents to merge')
-      return
-    }
-
-    if (!mergeForm.incident_name.trim()) {
-      showNotification('error', 'Please enter a name for the merged incident')
-      return
-    }
-
-    setMerging(true)
-    try {
-      const response = await fetch('/api/incidents/merge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          parentIncident: mergeForm,
-          incidentIds: selectedIncidents,
-          mergeNotes: mergeForm.mergeNotes
-        })
-      })
-
-      const result = await response.json()
-      
-      if (response.ok) {
-        showNotification('success', `Successfully merged ${selectedIncidents.length} incidents. ${result.detailsCount} details merged.`)
-        setShowMergeDialog(false)
-        setSelectedIncidents([])
-        setMergeForm({
-          incident_name: '',
-          disaster_type: '',
-          category: 'Natural Disaster', 
-          subcategory: '',
-          summary: '',
-          mergeNotes: ''
-        })
-        await refresh()
-      } else {
-        showNotification('error', result.error || 'Failed to merge incidents')
-      }
-    } catch (error) {
-      console.error('Merge error:', error)
-      showNotification('error', 'Failed to merge incidents')
-    } finally {
-      setMerging(false)
-    }
+  const handleMergeRedirect = () => {
+    router.push('/incidentmanagement/merge')
   }
 
   // Get available incidents for merging (non-merged, active LGU incidents)
   const mergableIncidents = incidents.filter(inc => !inc.is_merged && inc.created_by_office !== 'FO')
 
-  // Auto-populate merge form with common data from selected incidents
-  useEffect(() => {
-    if (selectedIncidents.length > 0) {
-      const selected = incidents.filter(inc => selectedIncidents.includes(inc.id))
-      const commonDisasterType = selected.every(inc => inc.disaster_type === selected[0].disaster_type) 
-        ? selected[0].disaster_type : ''
-      const commonCategory = selected.every(inc => inc.category === selected[0].category)
-        ? selected[0].category : 'Natural Disaster'
-      
-      setMergeForm(prev => ({
-        ...prev,
-        disaster_type: commonDisasterType,
-        category: commonCategory,
-        incident_name: prev.incident_name || `Merged ${commonDisasterType || 'Incident'} - ${new Date().toLocaleDateString()}`,
-        summary: prev.summary || `Merged incident containing ${selected.length} related ${commonDisasterType || 'incidents'} from LGU reports`
-      }))
-    }
-  }, [selectedIncidents, incidents])
-
   return (
     <div className="min-h-screen bg-gray-50 p-6 relative">
+      {/* Logout Button aligned to top right */}
+      <button
+        onClick={() => signOut()}
+        className="absolute top-0 right-0 mt-4 mr-4 px-4 py-2 bg-red-600 text-white rounded-lg shadow hover:bg-red-700 transition-colors"
+      >
+        Logout
+      </button>
       {/* Notification */}
       {notification && (
         <div className={`fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg ${
@@ -266,7 +188,7 @@ export default function IncidentDashboardFO() {
             <h2 className="text-2xl font-semibold">My Region Incidents</h2>
             <div className="flex gap-2">
               <Button 
-                onClick={() => setShowMergeDialog(true)}
+                onClick={handleMergeRedirect}
                 disabled={mergableIncidents.length < 2}
                 className="flex items-center gap-2"
               >
@@ -279,180 +201,11 @@ export default function IncidentDashboardFO() {
           <FOIncidentDataTable 
             incidents={incidents} 
             onRefresh={refresh}
-            showMergeControls={true}
           />
         </div>
 
         {/* FO users cannot submit incident reports; submission UI intentionally removed */}
       </div>
-
-      {/* Merge Dialog */}
-      {showMergeDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-semibold">Merge LGU Incidents</h2>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowMergeDialog(false)}
-                >
-                  ✕
-                </Button>
-              </div>
-            </div>
-            
-            <div className="p-6 space-y-6">
-              {/* Incident Selection */}
-              <div>
-                <Label className="text-base font-medium">Select Incidents to Merge</Label>
-                <p className="text-sm text-gray-600 mb-3">
-                  Choose 2 or more LGU-filed incidents from your region to merge into a single parent incident.
-                </p>
-                
-                {mergableIncidents.length === 0 ? (
-                  <div className="flex items-center gap-2 p-4 border border-yellow-200 bg-yellow-50 rounded-lg">
-                    <span className="text-yellow-600">⚠️</span>
-                    <span className="text-yellow-800">No mergeable incidents available. Only active LGU incidents can be merged.</span>
-                  </div>
-                ) : (
-                  <div className="space-y-2 max-h-64 overflow-y-auto border rounded-lg p-3">
-                    {mergableIncidents.map((incident) => (
-                      <div key={incident.id} className="flex items-start space-x-3 p-3 border rounded-lg">
-                        <Checkbox
-                          id={incident.id}
-                          checked={selectedIncidents.includes(incident.id)}
-                          onCheckedChange={(checked) => 
-                            handleIncidentSelection(incident.id, checked as boolean)
-                          }
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium">{incident.incident_name}</div>
-                          <div className="text-sm text-gray-600">
-                            {incident.disaster_type} • {incident.category}
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            Created by: {incident.created_by_name} ({incident.created_by_office})
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            Families: {incident.total_affected_families || 0}, 
-                            Individuals: {incident.total_affected_individuals || 0}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Parent Incident Form */}
-              {selectedIncidents.length >= 2 && (
-                <div className="space-y-4">
-                  <Label className="text-base font-medium">Parent Incident Details</Label>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="incident_name">Incident Name *</Label>
-                      <Input
-                        id="incident_name"
-                        value={mergeForm.incident_name}
-                        onChange={(e) => setMergeForm(prev => ({...prev, incident_name: e.target.value}))}
-                        placeholder="Enter name for merged incident"
-                      />
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="disaster_type">Disaster Type</Label>
-                      <Input
-                        id="disaster_type"
-                        value={mergeForm.disaster_type}
-                        onChange={(e) => setMergeForm(prev => ({...prev, disaster_type: e.target.value}))}
-                        placeholder="e.g., Typhoon, Flood, Earthquake"
-                      />
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="category">Category</Label>
-                      <Select
-                        value={mergeForm.category}
-                        onValueChange={(value) => setMergeForm(prev => ({...prev, category: value}))}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Natural Disaster">Natural Disaster</SelectItem>
-                          <SelectItem value="Man-made Disaster">Man-made Disaster</SelectItem>
-                          <SelectItem value="Technological Disaster">Technological Disaster</SelectItem>
-                          <SelectItem value="Public Health Emergency">Public Health Emergency</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="subcategory">Subcategory</Label>
-                      <Input
-                        id="subcategory"
-                        value={mergeForm.subcategory}
-                        onChange={(e) => setMergeForm(prev => ({...prev, subcategory: e.target.value}))}
-                        placeholder="Optional subcategory"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="summary">Summary</Label>
-                    <Textarea
-                      id="summary"
-                      value={mergeForm.summary}
-                      onChange={(e) => setMergeForm(prev => ({...prev, summary: e.target.value}))}
-                      placeholder="Brief description of the merged incident"
-                      rows={3}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="mergeNotes">Merge Notes</Label>
-                    <Textarea
-                      id="mergeNotes"
-                      value={mergeForm.mergeNotes}
-                      onChange={(e) => setMergeForm(prev => ({...prev, mergeNotes: e.target.value}))}
-                      placeholder="Optional notes about why these incidents are being merged"
-                      rows={2}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex justify-end gap-3 pt-4 border-t">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowMergeDialog(false)}
-                  disabled={merging}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleMergeSubmit}
-                  disabled={selectedIncidents.length < 2 || merging || !mergeForm.incident_name.trim()}
-                  className="flex items-center gap-2"
-                >
-                  {merging ? (
-                    <>Processing...</>
-                  ) : (
-                    <>
-                      <span>⚡</span>
-                      Merge {selectedIncidents.length} Incidents
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

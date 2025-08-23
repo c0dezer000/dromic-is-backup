@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
       // yields parent IDs (details are moved to parent during merge), always return
       // incidents where created_by equals the current LGU user. This ensures LGU users
       // still see and can edit their original reports (including ones marked merged).
-      incidents = await db.incident.findMany({
+  incidents = await db.incident.findMany({
         where: { created_by: session.user.id },
         include: {
           account_incident_created_byToaccount: {
@@ -164,6 +164,9 @@ export async function GET(request: NextRequest) {
         },
         orderBy: { reported_datetime: 'desc' },
       });
+  // LGU users must see their own (possibly merged) child incidents; other roles should not receive merged child
+  // incidents in the global lists to avoid duplicate counting between parent and child records.
+  // We'll remove merged children from non-LGU responses below (after all branches resolve).
     } else if (isFO) {
       // Field Office users: restrict incidents to those within the FO region
       // Resolve profile region from session or embedded profile
@@ -314,6 +317,12 @@ export async function GET(request: NextRequest) {
         orderBy: { reported_datetime: 'desc' },
       });
     }
+    // If the requestor is not an LGU user, remove merged child incidents from the result set so that
+    // aggregated dashboards and reports don't double-count the same moved detail rows (which are
+    // stored under the parent incident after merging).
+    if (!isLGU) {
+      incidents = incidents.filter((inc: any) => !inc.merged_into);
+    }
 
   // Get incident details for all incidents
     const incidentIds = incidents.map((incident: any) => incident.id);
@@ -331,31 +340,32 @@ export async function GET(request: NextRequest) {
       }
     });
 
+    // Attach original incident name to each detail so front-end can show which LGU report it came from.
+    // Prefer persisted `sub_incident_name` on the detail (set at merge time). Fall back to a batch lookup
+    // of original incident rows by original_incident_id to handle older data that wasn't persisted.
+    const originalIds = Array.from(new Set(incidentDetails.map((d: any) => d.original_incident_id).filter(Boolean)));
+    let originalNameMap: Record<string, string> = {};
+    if (originalIds.length > 0) {
+      const originals = await db.incident.findMany({ where: { id: { in: originalIds } }, select: { id: true, incident_name: true } });
+      originalNameMap = originals.reduce((m: Record<string, string>, o: any) => { m[o.id] = o.incident_name || ''; return m }, {});
+    }
+
     // Aggregate affected families and individuals per incident
     // Map details to incidents. For moved details (incident now points to parent but original_incident_id set),
     // include them under the original incident id so LGU child incidents keep their original totals.
-    const incidentDetailsByIncident = incidentDetails.reduce((acc: Record<string, any[]>, detail: any) => {
-      const pushTo = (key: any, item: any) => {
-        if (!key) return;
-        if (!acc[key]) acc[key] = [];
-        acc[key].push(item);
-      };
-
-      // Always attach by current incident_id (so parent aggregates include moved details)
-      pushTo(detail.incident_id, detail);
-
-      // If this detail was originally created for a different incident (child), attach it there too
-      if (detail.original_incident_id && detail.original_incident_id !== detail.incident_id) {
-        pushTo(detail.original_incident_id, detail);
-      }
-
-      return acc;
-    }, {} as Record<string, any[]>);
-
+    // attach original_incident_name onto each detail
+    const incidentDetailsEnriched = incidentDetails.map((d: any) => {
+      const persisted = d.sub_incident_name || d.subincident_name || null
+      const lookedUp = d.original_incident_id ? (originalNameMap[d.original_incident_id] || null) : null
+      return { ...d, original_incident_name: persisted || lookedUp }
+    });
   // Build a computed fallback block for each incident so UI can show location/summary/totals
-  // even when details were moved during merging. This avoids DB schema changes.
+  // even when details were moved during merging. For each incident, compute its details by filtering
+  // the enriched details array for rows that either currently belong to the incident (incident_id)
+  // or were originally created for it (original_incident_id). This avoids adding the same detail to
+  // multiple incident buckets and prevents double-counting in aggregate views.
   const incidentsWithTotals = incidents.map((incident: any) => {
-      let details = (incidentDetailsByIncident[incident.id] || []).map((d: any) => {
+  const details = incidentDetailsEnriched.filter((d: any) => d.incident_id === incident.id || d.original_incident_id === incident.id).map((d: any) => {
         // Merge damaged houses assessment (if any) onto the detail object for easier UI consumption
         const copy = { ...d };
         const dha = (d.incident_damaged_houses_assessment && d.incident_damaged_houses_assessment[0]) || null;
