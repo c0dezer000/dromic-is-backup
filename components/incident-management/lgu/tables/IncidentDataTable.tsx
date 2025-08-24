@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import ActionMenu from '@/components/incident-management/ui/ActionMenu'
+import { useSession } from 'next-auth/react'
 
 interface Incident {
   id: string;
@@ -284,6 +285,16 @@ function IncidentInlineViewer({
   onSaved?: () => void 
 }) {
   const router = useRouter()
+  // session used to determine user role (FO vs LGU)
+  const { data: session } = useSession()
+  const isFO = (() => {
+    if (!session || !session.user) return false
+    const lvl = (session.user as any).userLevel?.position || ''
+    const role = (session.user as any).role || ''
+    const position = String(lvl).toLowerCase()
+    const roleStr = String(role).toLowerCase()
+    return position === 'fo' || position.includes('field') || position.includes('fo') || roleStr === 'fo' || roleStr.includes('field') || roleStr.includes('fo')
+  })()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [data, setData] = useState<any>(null)
@@ -586,6 +597,48 @@ function IncidentInlineViewer({
     }
   }
 
+  // Validate a single detail (FO action). Server endpoint expected: POST /api/incidents/:incidentId/details/:detailId/validate
+  async function validateDetail(detailId: string | number, originalIdx: number) {
+    if (!data) return
+    const det = data.incident_details?.[originalIdx]
+    if (!det) return
+    const decision = det.validation_decision || ''
+    const comment = det.validation_comments || ''
+    if (!decision) {
+      toast.error('Please select a decision before saving')
+      return
+    }
+    if (decision === 'rejected' && !comment.trim()) {
+      toast.error('Please provide a comment when rejecting')
+      return
+    }
+    try {
+      const res = await fetch(`/api/incidents/${incidentId}/details/${encodeURIComponent(String(detailId))}/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, comment })
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        console.error('Validation failed', json)
+        toast.error(json?.error || 'Validation failed')
+        return
+      }
+      // replace the detail with canonical server response if present
+      setData((prev: any) => {
+        const copy = JSON.parse(JSON.stringify(prev || {}))
+        if (copy.incident_details && Array.isArray(copy.incident_details)) {
+          copy.incident_details[originalIdx] = json || copy.incident_details[originalIdx]
+        }
+        return copy
+      })
+      toast.success('Validation saved')
+    } catch (e) {
+      console.error('Validate error', e)
+      toast.error('Validation request failed')
+    }
+  }
+
   if (loading) {
     return (
       <div className="mt-4 p-4 bg-gray-50 border-t border-gray-200 rounded-b-lg">
@@ -720,6 +773,10 @@ function IncidentInlineViewer({
                   copy.incident_details.push({
                     id: undefined,
         _temp: true,
+                    // ensure the new temp detail is associated with this incident
+                    // so it appears in the same "Filed by LGU" group instead of
+                    // creating a new group (which would show as #1)
+                    incident_id: incidentId,
                     region: '',
                     province: '',
                     city_municipality: '',
@@ -764,18 +821,25 @@ function IncidentInlineViewer({
                         <div className="font-medium">Affected Barangay #{idxWithinGroup + 1}</div>
                         <div className="flex items-center gap-2">
                           {(() => {
-                            // Prefer to unmerge to the original child incident id when present.
-                            // If the detail carries `original_incident_id`, that is the LGU incident id
-                            // we should target for unmerge; otherwise fallback to incident_id which may
-                            // point to a parent container.
-                            const parentId = detail.original_incident_id || detail.incident_id || detail.incidentId || detail.parentIncidentId || ''
-                            const isMerged = !!(detail.original_incident_id || detail.merged_into || detail.incident_id || detail.incidentId)
-                            // Show the button if the item is merged (allow unmerge on first-in-group) OR if it's not the first visible item
-                            const shouldShowButton = isMerged || idxWithinGroup > 0
+                            // For unmerge detection, only treat a detail as merged when it carries
+                            // explicit merge markers: `merged_into` (points to parent) or
+                            // `original_incident_id` (original child id). `incident_id` is
+                            // the current owning incident and is present for normal rows,
+                            // so it must not be used to infer a merge.
+                            const parentId = detail.merged_into || detail.original_incident_id || ''
+                            const isMerged = !!(detail.merged_into || detail.original_incident_id)
+                            // Show the button if the item is merged (only FO users may unmerge)
+                            // OR if it's not the first visible item (Remove) OR if it's a temporary row (user added)
+                            const shouldShowButton = isMerged ? isFO : (idxWithinGroup > 0 || detail._temp)
                             if (!shouldShowButton) return null
                             const btnLabel = isMerged ? (unmergeLoadingMap[parentId] ? 'Unmerging...' : 'Unmerge') : 'Remove'
                             const handleClick = async () => {
                                 if (isMerged) {
+                                  // runtime guard: ensure only FO can trigger unmerge
+                                  if (!isFO) {
+                                    window.alert('You are not allowed to unmerge incidents.');
+                                    return;
+                                  }
                                   const ok = window.confirm('Unmerge this incident? This will attempt to restore the original incident(s).')
                                   if (!ok) return
                                   try {
@@ -897,6 +961,42 @@ function IncidentInlineViewer({
                         <label className="block text-sm font-medium text-gray-700 mb-1">Summary</label>
                         <textarea className="w-full border rounded-md px-3 py-2 text-sm" rows={3} value={detail.summary || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.summary`, e.target.value)} />
                       </div>
+
+                      {/* FO: Per-detail validation controls */}
+                      {isFO ? (
+                        <div className="mt-4 p-3 border rounded bg-gray-50">
+                          <h6 className="text-sm font-medium text-gray-700 mb-2">Field Office Validation</h6>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-sm text-gray-600 mb-1">Decision</label>
+                              <select
+                                className="w-full border rounded-md px-3 py-2 text-sm"
+                                value={detail.validation_decision || ''}
+                                onChange={(e) => updateField(`incident_details.${originalIdx}.validation_decision`, e.target.value)}
+                              >
+                                <option value="">No action</option>
+                                <option value="accepted">Accept</option>
+                                <option value="rejected">Reject</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-sm text-gray-600 mb-1">Comments</label>
+                              <textarea
+                                className="w-full border rounded-md px-3 py-2 text-sm"
+                                rows={3}
+                                value={detail.validation_comments || ''}
+                                onChange={(e) => updateField(`incident_details.${originalIdx}.validation_comments`, e.target.value)}
+                                placeholder="Comments (required when rejecting)"
+                              />
+                            </div>
+                          </div>
+                          <div className="mt-3 flex justify-end">
+                            <Button size="sm" onClick={() => detail.id && validateDetail(detail.id, originalIdx)} disabled={!detail.id}>
+                              Save Validation
+                            </Button>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   )
                 })}
