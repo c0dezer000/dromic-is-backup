@@ -1,0 +1,6 @@
+export { WelcomeHero } from './welcome-hero'
+export { StatsOverview } from './stats-overview'
+export { QuickActions } from './quick-actions'
+export { ActivityFeed } from './activity-feed'
+export { NewsUpdates } from './news-updates'
+export { DownloadResources } from './download-resources'

@@ -9,7 +9,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     
     // Check if user has admin privileges
     if (!session?.user?.userLevel?.position || 
-        !['National', 'Regional'].includes(session.user.userLevel.position)) {
+        !['National', 'Regional', 'Admin'].includes(session.user.userLevel.position)) {
       return Response.json(
         { error: 'Unauthorized' },
         { status: 403 }
@@ -19,7 +19,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const body = await request.json()
     const { status, user_levelId } = body
 
-    const updateData: any = {}
+    const updateData: Record<string, unknown> = {}
     
     if (status) {
       updateData.status = status
@@ -60,7 +60,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     
     // Check if user has admin privileges
     if (!session?.user?.userLevel?.position || 
-        !['National', 'Regional'].includes(session.user.userLevel.position)) {
+        !['National', 'Regional', 'Admin'].includes(session.user.userLevel.position)) {
       return Response.json(
         { error: 'Unauthorized' },
         { status: 403 }
@@ -113,7 +113,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     
     // Check if user has admin privileges or is requesting their own data
     if (!session?.user?.userLevel?.position || 
-        (!['National', 'Regional'].includes(session.user.userLevel.position) && 
+        (!['National', 'Regional', 'Admin'].includes(session.user.userLevel.position) && 
          session.user.id !== id)) {
       return Response.json(
         { error: 'Unauthorized' },

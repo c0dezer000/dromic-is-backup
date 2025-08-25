@@ -55,7 +55,8 @@ export async function PUT(request: NextRequest) {
     if (body.sub_category !== undefined) detailData.sub_category = body.sub_category
     if (body.summary !== undefined) detailData.summary = body.summary
     if (body.detail_status !== undefined) detailData.detail_status = body.detail_status
-    if (body.date_of_occurrence !== undefined) detailData.reported_datetime = body.date_of_occurrence
+    // Date of occurrence can't be stored in reported_datetime since the column doesn't exist in the database
+    // if (body.date_of_occurrence !== undefined) detailData.reported_datetime = body.date_of_occurrence
 
     if (detailId && Object.keys(detailData).length > 0) {
       await db.incident_details.update({ where: { id: detailId }, data: detailData })

@@ -133,7 +133,7 @@ export async function GET(request: NextRequest) {
             }
           }
         },
-        orderBy: { reported_datetime: 'desc' },
+        orderBy: { created_at: 'desc' }, // Changed from reported_datetime to created_at
       });
     } else {
       // Non-LGU: fetch all incidents
@@ -147,7 +147,7 @@ export async function GET(request: NextRequest) {
             }
           }
         },
-        orderBy: { reported_datetime: 'desc' },
+        orderBy: { created_at: 'desc' }, // Changed from reported_datetime to created_at
       });
     }
 
@@ -262,7 +262,8 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
-    const reportedDate = dateOfOccurrence || now;
+    // Variable not needed since reported_datetime column doesn't exist
+    // const reportedDate = dateOfOccurrence || now;
 
     // Create new incident first
     const incidentId = crypto.randomUUID();
@@ -275,7 +276,8 @@ export async function POST(request: NextRequest) {
         disaster_type: body.disaster_type || 'Other',
         category: body.category || 'Natural Disaster',
         overall_status: body.detail_status || 'Draft',
-        reported_datetime: reportedDate,
+        // reported_datetime column doesn't exist in the database
+        // reported_datetime: reportedDate,
         summary: body.summary || '',
         created_by: session.user.id,
         created_at: now,
@@ -306,7 +308,8 @@ export async function POST(request: NextRequest) {
         sub_incident_name: body.incident_name || null,
         detail_status: body.detail_status || 'Draft',
         summary: body.summary || '',
-        reported_datetime: reportedDate,
+        // reported_datetime column doesn't exist in the database
+        // reported_datetime: reportedDate,
         created_by: session.user.id,
         created_at: now,
         updated_at: now,
