@@ -87,10 +87,27 @@ export async function POST(req: NextRequest) {
     const now = new Date()
     const reportId = crypto.randomUUID()
 
+    // If caller provided only incident_id (not detail_id), try to resolve a detail_id
+    let resolvedDetailId: string | null = null
+    const incomingDetailId = body.detail_id || body.detailId || null
+    const incomingIncidentId = body.incident_id || body.incidentId || null
+
+    if (incomingDetailId) {
+      resolvedDetailId = incomingDetailId
+    } else if (incomingIncidentId) {
+      try {
+        const det = await db.incident_details.findFirst({ where: { incident_id: incomingIncidentId } })
+        if (det) resolvedDetailId = det.id
+      } catch (e) {
+        // ignore resolution errors; we'll proceed with null detail_id
+        console.warn('Could not resolve detail from incident_id', e)
+      }
+    }
+
     // Build payloads
     const reportPayload: any = {
       evacuation_report_id: reportId,
-      detail_id: body.detail_id || null,
+      detail_id: resolvedDetailId,
       name_of_evacuation_center: body.name_of_evacuation_center,
       address: body.address || null,
       origin_brgy_name: body.origin_brgy_name || null,

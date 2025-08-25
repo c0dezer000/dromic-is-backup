@@ -3,7 +3,7 @@ import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 
-export default function EvacuationCenterOnePager({ incidentId }: { incidentId?: string }) {
+export default function EvacuationCenterOnePager({ incidentId, detailId }: { incidentId?: string, detailId?: string }) {
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState<any>({
     name_of_evacuation_center: '',
@@ -63,8 +63,12 @@ export default function EvacuationCenterOnePager({ incidentId }: { incidentId?: 
   const save = async (publish = false) => {
     if (!form.name_of_evacuation_center || !form.capacity) return toast.error('Please provide center name and capacity')
     setSubmitting(true)
-    try {
-      const payload = { ...form, incidentId: incidentId || null }
+      try {
+        const payload = { 
+          ...form, 
+          incident_id: incidentId || null,
+          detail_id: (detailId as any) || null,
+        }
       // attempt to POST to API if available
       try {
         const res = await fetch('/api/evacuation-centers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })

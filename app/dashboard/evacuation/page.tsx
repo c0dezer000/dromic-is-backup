@@ -2,13 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+// tabs removed - show only form
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Save, Eye } from 'lucide-react';
-import { toast } from 'sonner';
+import { ArrowLeft, Save } from 'lucide-react';
 import EvacuationCenterForm from '@/components/evacuation/EvacuationCenterForm';
-import EvacuationCenterPreview from '@/components/evacuation/EvacuationCenterPreview';
 
 interface EvacuationCenterData {
   // Basic Information
@@ -95,10 +92,10 @@ interface EvacuationCenterData {
   // Sectoral Groups
   sectoral_groups: Array<{
     sectoral_type: string;
-  male_cumulative: number | string;
-  male_now: number | string;
-  female_cumulative: number | string;
-  female_now: number | string;
+    male_cumulative: number | string;
+    male_now: number | string;
+    female_cumulative: number | string;
+    female_now: number | string;
   }>;
 
   // Meta
@@ -110,8 +107,8 @@ export default function NewEvacuationCenterPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const incidentId = searchParams.get('incidentId');
+  const detailId = searchParams.get('detailId');
   
-  const [activeTab, setActiveTab] = useState('form');
   const [saving, setSaving] = useState(false);
   const [notification, setNotification] = useState<{type: 'success' | 'error', message: string} | null>(null);
   
@@ -119,22 +116,22 @@ export default function NewEvacuationCenterPage() {
     // Basic Information
     name_of_evacuation_center: '',
     address: '',
-  capacity: '',
+    capacity: 0,
     evacuation_center_status: 'Active',
     latitude: '',
     longitude: '',
 
     // Population Data
-  inside_ec_families_cumulative: '',
-  inside_ec_families_now: '',
-  inside_ec_persons_cumulative: '',
-  inside_ec_persons_now: '',
-  outside_ec_families_cumulative: '',
-  outside_ec_families_now: '',
-  outside_ec_persons_cumulative: '',
-  outside_ec_persons_now: '',
+    inside_ec_families_cumulative: 0,
+    inside_ec_families_now: 0,
+    inside_ec_persons_cumulative: 0,
+    inside_ec_persons_now: 0,
+    outside_ec_families_cumulative: 0,
+    outside_ec_families_now: 0,
+    outside_ec_persons_cumulative: 0,
+    outside_ec_persons_now: 0,
     origin_brgy_name: '',
-  origin_brgy_count: '',
+    origin_brgy_count: 0,
 
     // Contact Information
     manager_name: '',
@@ -145,63 +142,64 @@ export default function NewEvacuationCenterPage() {
     assistant_email: '',
 
     // Facilities
-  latrines_male: '',
-  latrines_female: '',
-  latrines_common: '',
-  toilet_male: '',
-  toilet_female: '',
-  toilet_common: '',
-  bathing_area_male: '',
-  bathing_area_female: '',
-  bathing_area_common: '',
-  child_friendly_spaces: '',
-  women_friendly_spaces: '',
-  health_facility: '',
-  prayer_rooms: '',
-  community_kitchens: '',
-  handwashing_facility: '',
-  livestock_area: '',
-  help_desk_info_boards: '',
-  storage_area: '',
-  laundry_space: '',
-  compost_pit: '',
-  sealed: '',
+    latrines_male: 0,
+    latrines_female: 0,
+    latrines_common: 0,
+    toilet_male: 0,
+    toilet_female: 0,
+    toilet_common: 0,
+    bathing_area_male: 0,
+    bathing_area_female: 0,
+    bathing_area_common: 0,
+    child_friendly_spaces: 0,
+    women_friendly_spaces: 0,
+    health_facility: 0,
+    prayer_rooms: 0,
+    community_kitchens: 0,
+    handwashing_facility: 0,
+    livestock_area: 0,
+    help_desk_info_boards: 0,
+    storage_area: 0,
+    laundry_space: 0,
+    compost_pit: 0,
+    sealed: 0,
 
     // Demographics
-  infant_male_cumulative: '',
-  infant_male_now: '',
-  infant_female_cumulative: '',
-  infant_female_now: '',
-  toddler_male_cumulative: '',
-  toddler_male_now: '',
-  toddler_female_cumulative: '',
-  toddler_female_now: '',
-  preschool_male_cumulative: '',
-  preschool_male_now: '',
-  preschool_female_cumulative: '',
-  preschool_female_now: '',
-  school_age_male_cumulative: '',
-  school_age_male_now: '',
-  school_age_female_cumulative: '',
-  school_age_female_now: '',
-  teenage_male_cumulative: '',
-  teenage_male_now: '',
-  teenage_female_cumulative: '',
-  teenage_female_now: '',
-  adult_male_cumulative: '',
-  adult_male_now: '',
-  adult_female_cumulative: '',
-  adult_female_now: '',
-  elderly_male_cumulative: '',
-  elderly_male_now: '',
-  elderly_female_cumulative: '',
-  elderly_female_now: '',
+    infant_male_cumulative: 0,
+    infant_male_now: 0,
+    infant_female_cumulative: 0,
+    infant_female_now: 0,
+    toddler_male_cumulative: 0,
+    toddler_male_now: 0,
+    toddler_female_cumulative: 0,
+    toddler_female_now: 0,
+    preschool_male_cumulative: 0,
+    preschool_male_now: 0,
+    preschool_female_cumulative: 0,
+    preschool_female_now: 0,
+    school_age_male_cumulative: 0,
+    school_age_male_now: 0,
+    school_age_female_cumulative: 0,
+    school_age_female_now: 0,
+    teenage_male_cumulative: 0,
+    teenage_male_now: 0,
+    teenage_female_cumulative: 0,
+    teenage_female_now: 0,
+    adult_male_cumulative: 0,
+    adult_male_now: 0,
+    adult_female_cumulative: 0,
+    adult_female_now: 0,
+    elderly_male_cumulative: 0,
+    elderly_male_now: 0,
+    elderly_female_cumulative: 0,
+    elderly_female_now: 0,
 
     // Sectoral Groups
-  sectoral_groups: [],
+    sectoral_groups: [],
 
-    // Meta
-    incident_id: incidentId || undefined,
+  // Meta
+  incident_id: incidentId || undefined,
+  detail_id: detailId || undefined,
   });
 
   // Show notification helper
@@ -252,11 +250,7 @@ export default function NewEvacuationCenterPage() {
     router.back();
   };
 
-  const toNumber = (v: any) => (v === '' || v === undefined || v === null ? 0 : Number(v));
-  const totalCurrentEvacuees = toNumber(formData.inside_ec_persons_now) + toNumber(formData.outside_ec_persons_now);
-  const totalCurrentFamilies = toNumber(formData.inside_ec_families_now) + toNumber(formData.outside_ec_families_now);
-  const capacityNum = toNumber(formData.capacity);
-  const utilizationRate = capacityNum > 0 ? Math.round((totalCurrentEvacuees / capacityNum) * 100) : 0;
+  // Page is focused on adding an evacuation center only; dashboard/stat cards removed.
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 relative">
@@ -286,84 +280,24 @@ export default function NewEvacuationCenterPage() {
           <p className="text-gray-600 mt-2">Create a comprehensive evacuation center report.</p>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Current Evacuees</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalCurrentEvacuees.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground">Total persons</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Current Families</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalCurrentFamilies.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground">Total families</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Capacity</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formData.capacity.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground">Maximum capacity</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Utilization</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className={`text-2xl font-bold ${
-                utilizationRate > 90 ? 'text-red-600' : 
-                utilizationRate > 70 ? 'text-yellow-600' : 'text-green-600'
-              }`}>
-                {utilizationRate}%
-              </div>
-              <p className="text-xs text-muted-foreground">Current utilization</p>
-            </CardContent>
-          </Card>
-        </div>
+  {/* dashboard stat cards removed - page is focused on the add-evacuation form */}
 
-        {/* Main Content with Tabs */}
-        <div className="bg-white rounded-xl shadow">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <div className="p-6 border-b">
-              <div className="flex items-center justify-between">
-                <TabsList className="grid w-full max-w-md grid-cols-2">
-                  <TabsTrigger value="form" className="flex items-center gap-2">
-                    <Save className="h-4 w-4" />
-                    Form
-                  </TabsTrigger>
-                  <TabsTrigger value="preview" className="flex items-center gap-2">
-                    <Eye className="h-4 w-4" />
-                    Preview
-                  </TabsTrigger>
-                </TabsList>
-                
-                {/* Save button moved to the bottom of the form */}
-              </div>
-            </div>
-            
-            <TabsContent value="form" className="p-6 m-0">
-              <EvacuationCenterForm 
-                data={formData} 
-                onChange={setFormData}
-                onSave={handleSave}
-                saving={saving}
-              />
-            </TabsContent>
-            
-            <TabsContent value="preview" className="p-6 m-0">
-              <EvacuationCenterPreview data={formData} />
-            </TabsContent>
-          </Tabs>
+        {/* Main Content - Form only (tabs/preview removed) */}
+        <div className="bg-white rounded-xl shadow p-6">
+          <div className="flex items-center justify-end mb-4">
+            <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white">
+              {saving ? 'Saving...' : (
+                <><Save className="h-4 w-4 mr-2" /> Save Evacuation Center</>
+              )}
+            </Button>
+          </div>
+
+          <EvacuationCenterForm 
+            data={formData} 
+            onChange={setFormData}
+            onSave={handleSave}
+            saving={saving}
+          />
         </div>
       </div>
     </div>

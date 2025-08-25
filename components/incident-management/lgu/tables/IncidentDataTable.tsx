@@ -2,7 +2,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Eye, Users, Clock, CheckCircle, AlertTriangle, MapPin, Calendar, Loader2, X, Save } from 'lucide-react'
+import { Eye, Users, Clock, CheckCircle, AlertTriangle, MapPin, Calendar, Loader2, X, Save, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -397,7 +397,6 @@ export function IncidentInlineViewer({
             families_4ps: 0,
             partially_damaged: 0,
             totally_damaged: 0,
-            detail_status: '',
             summary: '',
             reported_datetime: null,
           })
@@ -563,9 +562,6 @@ export function IncidentInlineViewer({
         disaster_type: d.disaster_type,
         category: d.category,
         sub_category: d.sub_category || d.subcategory || null,
-        report_type: d.report_type,
-        validation_decision: d.validation_decision,
-        validation_comments: d.validation_comments,
       }
 
       // Map non-empty incident_details into payload.incident_details
@@ -592,7 +588,6 @@ export function IncidentInlineViewer({
           families_4ps: Number(det.families_4ps || 0),
           partially_damaged: Number(det.partially_damaged || 0),
           totally_damaged: Number(det.totally_damaged || 0),
-          detail_status: det.detail_status || '',
           summary: det.summary || '',
           reported_datetime: det.reported_datetime || null,
           disaster_type: det.disaster_type || d.disaster_type || '',
@@ -626,47 +621,7 @@ export function IncidentInlineViewer({
     }
   }
 
-  // Validate a single detail (FO action). Server endpoint expected: POST /api/incidents/:incidentId/details/:detailId/validate
-  async function validateDetail(detailId: string | number, originalIdx: number) {
-    if (!data) return
-    const det = data.incident_details?.[originalIdx]
-    if (!det) return
-    const decision = det.validation_decision || ''
-    const comment = det.validation_comments || ''
-    if (!decision) {
-      toast.error('Please select a decision before saving')
-      return
-    }
-    if (decision === 'rejected' && !comment.trim()) {
-      toast.error('Please provide a comment when rejecting')
-      return
-    }
-    try {
-      const res = await fetch(`/api/incidents/${incidentId}/details/${encodeURIComponent(String(detailId))}/validate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, comment })
-      })
-      const json = await res.json().catch(() => null)
-      if (!res.ok) {
-        console.error('Validation failed', json)
-        toast.error(json?.error || 'Validation failed')
-        return
-      }
-      // replace the detail with canonical server response if present
-      setData((prev: any) => {
-        const copy = JSON.parse(JSON.stringify(prev || {}))
-        if (copy.incident_details && Array.isArray(copy.incident_details)) {
-          copy.incident_details[originalIdx] = json || copy.incident_details[originalIdx]
-        }
-        return copy
-      })
-      toast.success('Validation saved')
-    } catch (e) {
-      console.error('Validate error', e)
-      toast.error('Validation request failed')
-    }
-  }
+  // Per-detail validation endpoints removed from inline viewer
 
   if (loading) {
     return (
@@ -817,7 +772,6 @@ export function IncidentInlineViewer({
                     families_4ps: 0,
                     partially_damaged: 0,
                     totally_damaged: 0,
-                    detail_status: '',
                     summary: '',
                     reported_datetime: null,
                   })
@@ -852,6 +806,13 @@ export function IncidentInlineViewer({
                       <div className="flex items-center justify-between mb-3">
                         <div className="font-medium">Affected Barangay #{idxWithinGroup + 1}</div>
                         <div className="flex items-center gap-2">
+                          {/* LGU users can add evacuation centers per-detail */}
+                          {!isFO && (
+                            <Button size="sm" variant="ghost" onClick={() => router.push(`/dashboard/evacuation?incidentId=${incidentId}&detailId=${detail.id}`)} className="flex items-center gap-2">
+                              <Plus className="h-4 w-4" />
+                              Add Evac Center
+                            </Button>
+                          )}
                           {(() => {
                             // For unmerge detection, only treat a detail as merged when it carries
                             // explicit merge markers: `merged_into` (points to parent) or
@@ -994,41 +955,7 @@ export function IncidentInlineViewer({
                         <textarea className="w-full border rounded-md px-3 py-2 text-sm" rows={3} value={detail.summary || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.summary`, e.target.value)} />
                       </div>
 
-                      {/* FO: Per-detail validation controls */}
-                      {isFO ? (
-                        <div className="mt-4 p-3 border rounded bg-gray-50">
-                          <h6 className="text-sm font-medium text-gray-700 mb-2">Field Office Validation</h6>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-sm text-gray-600 mb-1">Decision</label>
-                              <select
-                                className="w-full border rounded-md px-3 py-2 text-sm"
-                                value={detail.validation_decision || ''}
-                                onChange={(e) => updateField(`incident_details.${originalIdx}.validation_decision`, e.target.value)}
-                              >
-                                <option value="">No action</option>
-                                <option value="accepted">Accept</option>
-                                <option value="rejected">Reject</option>
-                              </select>
-                            </div>
-                            <div>
-                              <label className="block text-sm text-gray-600 mb-1">Comments</label>
-                              <textarea
-                                className="w-full border rounded-md px-3 py-2 text-sm"
-                                rows={3}
-                                value={detail.validation_comments || ''}
-                                onChange={(e) => updateField(`incident_details.${originalIdx}.validation_comments`, e.target.value)}
-                                placeholder="Comments (required when rejecting)"
-                              />
-                            </div>
-                          </div>
-                          <div className="mt-3 flex justify-end">
-                            <Button size="sm" onClick={() => detail.id && validateDetail(detail.id, originalIdx)} disabled={!detail.id}>
-                              Save Validation
-                            </Button>
-                          </div>
-                        </div>
-                      ) : null}
+                      {/* Per-detail validation removed - not needed in inline viewer */}
                     </div>
                   )
                 })}
@@ -1037,50 +964,7 @@ export function IncidentInlineViewer({
           })}
         </div>
 
-          {/* Validation / Report Type Section (placed below Summary) */}
-          <div className="mt-4">
-            <h5 className="text-md font-medium text-gray-700 mb-2">Validation & Report Type</h5>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Report Type</label>
-                <select
-                  className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={d.report_type || dd.report_type || d.report_type || ''}
-                  onChange={(e) => updateField('report_type', e.target.value)}
-                >
-                  <option value="INITIAL">Initial Report</option>
-                  <option value="PROGRESS">Progress Report</option>
-                  <option value="FIRST_AND_FINAL">First and Final</option>
-                  <option value="TERMINAL">Terminal Report</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Validation Decision</label>
-                <select
-                  className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={d.validation_decision || ''}
-                  onChange={(e) => updateField('validation_decision', e.target.value)}
-                >
-                  <option value="">No action</option>
-                  <option value="accepted">Accept</option>
-                  <option value="rejected">Reject</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="mt-3">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Validation Comments</label>
-              <textarea
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                rows={3}
-                value={d.validation_comments || ''}
-                onChange={(e) => updateField('validation_comments', e.target.value)}
-                placeholder="Comments (required when rejecting)"
-              />
-            </div>
-          </div>
+          {/* Validation & Report Type removed from inline viewer */}
 
         {/* Action buttons */}
         <div className="flex items-center gap-3 pt-4 border-t">

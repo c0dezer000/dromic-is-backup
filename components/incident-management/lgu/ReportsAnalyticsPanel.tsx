@@ -67,6 +67,9 @@ interface EvacuationCenterReport {
   outside_ec_persons_now?: number;
   inside_ec_families_now?: number;
   outside_ec_families_now?: number;
+  inside_ec_families_cumulative?: number;
+  inside_ec_persons_cumulative?: number;
+  selected_ec_id?: string | null;
   latitude?: string;
   longitude?: string;
   created_at: string;
@@ -446,142 +449,8 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
             </TabsContent>
 
             <TabsContent value="evacuation-center" className="mt-6">
-              <div className="space-y-4">
-                {evacuationReports.length > 0 ? (
-                  <>
-                    {evacuationReports.length > 1 && (
-                      <div className="flex items-center gap-2 mb-4">
-                        <span className="text-sm font-medium">Select Report:</span>
-                        <select
-                          className="text-sm border rounded px-2 py-1"
-                          value={selectedEvacReport?.evacuation_report_id || ''}
-                          onChange={(e) => {
-                            const report = evacuationReports.find(r => r.evacuation_report_id === e.target.value);
-                            setSelectedEvacReport(report || null);
-                          }}
-                        >
-                          {evacuationReports.map((report) => (
-                            <option key={report.evacuation_report_id} value={report.evacuation_report_id}>
-                              {report.name_of_evacuation_center} - {formatDate(report.created_at)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                    
-                    {selectedEvacReport && (
-                      <EvacuationCenterPreview 
-                        data={{
-                          // Basic Information
-                          name_of_evacuation_center: selectedEvacReport.name_of_evacuation_center,
-                          address: selectedEvacReport.address || '',
-                          capacity: selectedEvacReport.capacity || 0,
-                          evacuation_center_status: selectedEvacReport.evacuation_center_status || '',
-                          latitude: selectedEvacReport.latitude || '',
-                          longitude: selectedEvacReport.longitude || '',
-
-                          // Population Data
-                          inside_ec_families_cumulative: selectedEvacReport.evacuation_center_contacts?.[0]?.inside_ec_families_cumulative || 0,
-                          inside_ec_families_now: selectedEvacReport.inside_ec_families_now || 0,
-                          inside_ec_persons_cumulative: selectedEvacReport.evacuation_center_contacts?.[0]?.inside_ec_persons_cumulative || 0,
-                          inside_ec_persons_now: selectedEvacReport.inside_ec_persons_now || 0,
-                          outside_ec_families_cumulative: selectedEvacReport.evacuation_center_contacts?.[0]?.outside_ec_families_cumulative || 0,
-                          outside_ec_families_now: selectedEvacReport.outside_ec_families_now || 0,
-                          outside_ec_persons_cumulative: selectedEvacReport.evacuation_center_contacts?.[0]?.outside_ec_persons_cumulative || 0,
-                          outside_ec_persons_now: selectedEvacReport.outside_ec_persons_now || 0,
-                          origin_brgy_name: selectedEvacReport.evacuation_center_contacts?.[0]?.origin_brgy_name || '',
-                          origin_brgy_count: selectedEvacReport.evacuation_center_contacts?.[0]?.origin_brgy_count || 0,
-
-                          // Contact Information
-                          manager_name: selectedEvacReport.evacuation_center_contacts?.[0]?.manager_name || '',
-                          manager_mobile: selectedEvacReport.evacuation_center_contacts?.[0]?.manager_mobile || '',
-                          manager_email: selectedEvacReport.evacuation_center_contacts?.[0]?.manager_email || '',
-                          assistant_name: selectedEvacReport.evacuation_center_contacts?.[0]?.assistant_name || '',
-                          assistant_mobile: selectedEvacReport.evacuation_center_contacts?.[0]?.assistant_mobile || '',
-                          assistant_email: selectedEvacReport.evacuation_center_contacts?.[0]?.assistant_email || '',
-
-                          // Facilities
-                          latrines_male: selectedEvacReport.evacuation_center_facilities?.[0]?.latrines_male || 0,
-                          latrines_female: selectedEvacReport.evacuation_center_facilities?.[0]?.latrines_female || 0,
-                          latrines_common: selectedEvacReport.evacuation_center_facilities?.[0]?.latrines_common || 0,
-                          toilet_male: selectedEvacReport.evacuation_center_facilities?.[0]?.toilet_male || 0,
-                          toilet_female: selectedEvacReport.evacuation_center_facilities?.[0]?.toilet_female || 0,
-                          toilet_common: selectedEvacReport.evacuation_center_facilities?.[0]?.toilet_common || 0,
-                          bathing_area_male: selectedEvacReport.evacuation_center_facilities?.[0]?.bathing_area_male || 0,
-                          bathing_area_female: selectedEvacReport.evacuation_center_facilities?.[0]?.bathing_area_female || 0,
-                          bathing_area_common: selectedEvacReport.evacuation_center_facilities?.[0]?.bathing_area_common || 0,
-                          child_friendly_spaces: selectedEvacReport.evacuation_center_facilities?.[0]?.child_friendly_spaces || 0,
-                          women_friendly_spaces: selectedEvacReport.evacuation_center_facilities?.[0]?.women_friendly_spaces || 0,
-                          health_facility: selectedEvacReport.evacuation_center_facilities?.[0]?.health_facility || 0,
-                          prayer_rooms: selectedEvacReport.evacuation_center_facilities?.[0]?.prayer_rooms || 0,
-                          community_kitchens: selectedEvacReport.evacuation_center_facilities?.[0]?.community_kitchens || 0,
-                          handwashing_facility: selectedEvacReport.evacuation_center_facilities?.[0]?.handwashing_facility || 0,
-                          livestock_area: selectedEvacReport.evacuation_center_facilities?.[0]?.livestock_area || 0,
-                          help_desk_info_boards: selectedEvacReport.evacuation_center_facilities?.[0]?.help_desk_info_boards || 0,
-                          storage_area: selectedEvacReport.evacuation_center_facilities?.[0]?.storage_area || 0,
-                          laundry_space: selectedEvacReport.evacuation_center_facilities?.[0]?.laundry_space || 0,
-                          compost_pit: selectedEvacReport.evacuation_center_facilities?.[0]?.compost_pit || 0,
-                          sealed: selectedEvacReport.evacuation_center_facilities?.[0]?.sealed || 0,
-
-                          // Demographics
-                          infant_male_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.infant_male_cumulative || 0,
-                          infant_male_now: selectedEvacReport.evacuee_demographics?.[0]?.infant_male_now || 0,
-                          infant_female_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.infant_female_cumulative || 0,
-                          infant_female_now: selectedEvacReport.evacuee_demographics?.[0]?.infant_female_now || 0,
-                          toddler_male_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.toddler_male_cumulative || 0,
-                          toddler_male_now: selectedEvacReport.evacuee_demographics?.[0]?.toddler_male_now || 0,
-                          toddler_female_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.toddler_female_cumulative || 0,
-                          toddler_female_now: selectedEvacReport.evacuee_demographics?.[0]?.toddler_female_now || 0,
-                          preschool_male_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.preschool_male_cumulative || 0,
-                          preschool_male_now: selectedEvacReport.evacuee_demographics?.[0]?.preschool_male_now || 0,
-                          preschool_female_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.preschool_female_cumulative || 0,
-                          preschool_female_now: selectedEvacReport.evacuee_demographics?.[0]?.preschool_female_now || 0,
-                          school_age_male_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.school_age_male_cumulative || 0,
-                          school_age_male_now: selectedEvacReport.evacuee_demographics?.[0]?.school_age_male_now || 0,
-                          school_age_female_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.school_age_female_cumulative || 0,
-                          school_age_female_now: selectedEvacReport.evacuee_demographics?.[0]?.school_age_female_now || 0,
-                          teenage_male_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.teenage_male_cumulative || 0,
-                          teenage_male_now: selectedEvacReport.evacuee_demographics?.[0]?.teenage_male_now || 0,
-                          teenage_female_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.teenage_female_cumulative || 0,
-                          teenage_female_now: selectedEvacReport.evacuee_demographics?.[0]?.teenage_female_now || 0,
-                          adult_male_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.adult_male_cumulative || 0,
-                          adult_male_now: selectedEvacReport.evacuee_demographics?.[0]?.adult_male_now || 0,
-                          adult_female_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.adult_female_cumulative || 0,
-                          adult_female_now: selectedEvacReport.evacuee_demographics?.[0]?.adult_female_now || 0,
-                          elderly_male_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.elderly_male_cumulative || 0,
-                          elderly_male_now: selectedEvacReport.evacuee_demographics?.[0]?.elderly_male_now || 0,
-                          elderly_female_cumulative: selectedEvacReport.evacuee_demographics?.[0]?.elderly_female_cumulative || 0,
-                          elderly_female_now: selectedEvacReport.evacuee_demographics?.[0]?.elderly_female_now || 0,
-
-                          // Sectoral Groups
-                          sectoral_groups: selectedEvacReport.evacuee_sectoral_group?.map(sg => ({
-                            sectoral_type: sg.sectoral_type || '',
-                            male_cumulative: sg.male_cumulative || 0,
-                            male_now: sg.male_now || 0,
-                            female_cumulative: sg.female_cumulative || 0,
-                            female_now: sg.female_now || 0,
-                          })) || [],
-
-                          // Meta
-                          incident_id: selectedEvacReport.incident_details?.incident_id,
-                          detail_id: selectedEvacReport.incident_details?.id,
-                        }}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <div className="text-center py-8">
-                    <Building className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">No Evacuation Center Reports</h3>
-                    <p className="text-gray-600 mb-4">
-                      No evacuation center reports have been created for this incident yet.
-                    </p>
-                    <Button onClick={handleCreateEvacuationCenter} className="flex items-center gap-2">
-                      <Plus className="h-4 w-4" />
-                      Create Evacuation Center Report
-                    </Button>
-                  </div>
-                )}
+              <div className="p-6 text-sm text-gray-600">
+                {/* Evacuation center tab intentionally left empty */}
               </div>
             </TabsContent>
           </Tabs>
