@@ -17,7 +17,9 @@ import {
   Eye
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { IncidentInlineViewer } from '@/components/incident-management/lgu/tables/IncidentDataTable';
+import AddBarangayForm from '@/components/incident-management/lgu/forms/AddBarangayForm';
 import EvacuationCenterPreview from '@/components/evacuation/EvacuationCenterPreview';
 
 interface IncidentDetail {
@@ -91,11 +93,22 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
   const [incident, setIncident] = useState<Incident | null>(null);
   const [evacuationReports, setEvacuationReports] = useState<EvacuationCenterReport[]>([]);
   const [loading, setLoading] = useState(true);
+  const [createNewDetail, setCreateNewDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedEvacReport, setSelectedEvacReport] = useState<EvacuationCenterReport | null>(null);
   const [viewerDetailId, setViewerDetailId] = useState<string | null>(null);
   const router = useRouter();
+  const { data: session } = useSession();
+
+  const isFO = (() => {
+    if (!session || !session.user) return false
+    const lvl = (session.user as any).userLevel?.position || ''
+    const role = (session.user as any).role || ''
+    const position = String(lvl).toLowerCase()
+    const roleStr = String(role).toLowerCase()
+    return position === 'fo' || position.includes('field') || position.includes('fo') || roleStr === 'fo' || roleStr.includes('field') || roleStr.includes('fo')
+  })()
 
   useEffect(() => {
   const fetchData = async () => {
@@ -342,6 +355,11 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
 
             <TabsContent value="incident-details" className="mt-6">
               <div className="space-y-4">
+                  <div className="flex justify-end mb-3">
+                    {!isFO && (
+                      <Button size="sm" onClick={() => { setActiveTab('incident-details'); setCreateNewDetail(true); }} className="mr-2">+ Add affected barangay</Button>
+                    )}
+                  </div>
                 {incident.incident_details && incident.incident_details.length > 0 ? (
                   incident.incident_details.map((detail) => (
                     <Card key={detail.id}>
@@ -403,7 +421,6 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
                             focusDetailId={detail.id}
                             onClose={() => setViewerDetailId(null)}
                             onSaved={() => { fetchIncident(); setViewerDetailId(null); }}
-                            onIncidentUpdate={() => { /* parent can refresh if needed */ }}
                           />
                         </div>
                       )}
@@ -413,6 +430,16 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
                   <div className="text-center text-gray-500 py-8">
                     <FileText className="h-12 w-12 mx-auto mb-2" />
                     <p>No incident details found</p>
+                  </div>
+                )}
+                {/* Inline create new detail form placed below the details list */}
+                {createNewDetail && (
+                  <div className="mt-4">
+                    <AddBarangayForm
+                      incident={incident}
+                      onCancel={() => setCreateNewDetail(false)}
+                      onSaved={() => { fetchIncident(); setCreateNewDetail(false); }}
+                    />
                   </div>
                 )}
               </div>

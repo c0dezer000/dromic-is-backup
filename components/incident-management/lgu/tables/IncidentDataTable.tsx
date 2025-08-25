@@ -280,11 +280,13 @@ export function IncidentInlineViewer({
   onClose, 
   onSaved,
   focusDetailId,
+  createNew,
 }: { 
   incidentId: string
   onClose: () => void
   onSaved?: () => void
   focusDetailId?: string | null
+  createNew?: boolean
 }) {
   const router = useRouter()
   // session used to determine user role (FO vs LGU)
@@ -359,7 +361,7 @@ export function IncidentInlineViewer({
       // Clone incident data
       const normalized: any = incidentData ? JSON.parse(JSON.stringify(incidentData)) : { incident_details: [] }
 
-      // If there are details, enrich the first one from incident-level fields when missing
+  // If there are details, enrich the first one from incident-level fields when missing
       if (Array.isArray(normalized.incident_details) && normalized.incident_details.length > 0) {
         const first = normalized.incident_details[0]
         if (first) {
@@ -376,6 +378,31 @@ export function IncidentInlineViewer({
 
       // Ensure incident-level sub_category is present for the incident object used by the form
       normalized.sub_category = normalized.sub_category || normalized.subcategory || normalized.incident_details?.[0]?.sub_category || ''
+
+      // If caller requested createNew, ensure there's at least one temporary detail to edit
+      if (createNew) {
+        normalized.incident_details = normalized.incident_details || []
+        // only add temp row if none exist
+        if (normalized.incident_details.length === 0) {
+          normalized.incident_details.push({
+            id: undefined,
+            _temp: true,
+            incident_id: incidentId,
+            region: '',
+            province: '',
+            city_municipality: '',
+            barangay: '',
+            affected_families: 0,
+            affected_individuals: 0,
+            families_4ps: 0,
+            partially_damaged: 0,
+            totally_damaged: 0,
+            detail_status: '',
+            summary: '',
+            reported_datetime: null,
+          })
+        }
+      }
 
       setData(normalized)
 

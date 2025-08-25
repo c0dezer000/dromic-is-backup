@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState } from 'react'
 import { signOut } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import FOIncidentDataTable from '@/components/incident-management/fo/tables/FOIncidentDataTable'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import ReportsAnalyticsPanel from '@/components/incident-management/lgu/ReportsAnalyticsPanel'
 
 interface MergeFormData {
   incident_name: string
@@ -18,6 +20,9 @@ interface MergeFormData {
 
 export default function IncidentDashboardFO() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const incidentId = searchParams.get('incidentId')
+  const [activeTab, setActiveTab] = useState('my-reports')
   const [incidents, setIncidents] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState<any>({})
@@ -26,6 +31,11 @@ export default function IncidentDashboardFO() {
   useEffect(() => {
     fetchData()
   }, [])
+
+  // If URL contains incidentId, switch to Reports & Analytics tab
+  useEffect(() => {
+    if (incidentId) setActiveTab('reports-analytics')
+  }, [incidentId])
 
   // Show notification helper
   const showNotification = (type: 'success' | 'error', message: string) => {
@@ -184,24 +194,62 @@ export default function IncidentDashboardFO() {
         </div>
 
         <div className="bg-white rounded-xl shadow p-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-semibold">My Region Incidents</h2>
-            <div className="flex gap-2">
-              <Button 
-                onClick={handleMergeRedirect}
-                disabled={mergableIncidents.length < 2}
-                className="flex items-center gap-2"
-              >
-                <span>⚡</span>
-                Merge Incidents
-              </Button>
+          <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val)}>
+            <div className="p-4 border-b">
+              <TabsList className="grid grid-cols-4 gap-2">
+                <TabsTrigger value="my-reports">My Reports</TabsTrigger>
+                <TabsTrigger value="submit-reports">Submit Reports</TabsTrigger>
+                <TabsTrigger value="validation-workflow">Validation Workflow</TabsTrigger>
+                <TabsTrigger value="reports-analytics">Reports & Analytics</TabsTrigger>
+              </TabsList>
             </div>
-          </div>
 
-          <FOIncidentDataTable 
-            incidents={incidents} 
-            onRefresh={refresh}
-          />
+            <TabsContent value="my-reports" className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-2xl font-semibold">My Region Incidents</h2>
+                <div className="flex gap-2">
+                  <Button 
+                    onClick={handleMergeRedirect}
+                    disabled={mergableIncidents.length < 2}
+                    className="flex items-center gap-2"
+                  >
+                    <span>⚡</span>
+                    Merge Incidents
+                  </Button>
+                </div>
+              </div>
+
+              <FOIncidentDataTable 
+                incidents={incidents} 
+                onRefresh={refresh}
+              />
+            </TabsContent>
+
+            <TabsContent value="submit-reports" className="p-6">
+              <h2 className="text-2xl font-semibold mb-2">Submit Incident Report</h2>
+              <p className="text-gray-600">Field Office users cannot submit full incident reports from this dashboard. Please use the LGU portal or contact your LGU counterpart.</p>
+            </TabsContent>
+
+            <TabsContent value="validation-workflow" className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-2xl font-bold">Validation Workflow</h2>
+                  <p className="text-gray-500">Manage reports returned for review by your office.</p>
+                </div>
+              </div>
+              <FOIncidentDataTable incidents={incidents.filter(i => (i as any).has_rejected_details)} onRefresh={refresh} />
+            </TabsContent>
+
+            <TabsContent value="reports-analytics" className="p-6">
+              {incidentId ? (
+                <ReportsAnalyticsPanel incidentId={incidentId} />
+              ) : (
+                <div className="text-center py-12">
+                  <p className="text-gray-500">Select an incident from the "My Reports" tab to view detailed analytics.</p>
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
         </div>
 
         {/* FO users cannot submit incident reports; submission UI intentionally removed */}
