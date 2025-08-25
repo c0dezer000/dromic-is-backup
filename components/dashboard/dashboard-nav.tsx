@@ -15,26 +15,35 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { User, Settings, LogOut, Menu, X } from 'lucide-react'
 
-import type { user_level } from '@prisma/client'
+interface UserLevel {
+  id: string
+  position?: string | null
+}
 
 interface DashboardNavProps {
   user: {
     name?: string | null
     email?: string | null
-    userLevel?: user_level | null
+    userLevel?: UserLevel | null
   }
 }
 
 const navigation = [
+  { name: 'Home', href: '/dashboard/home' },
   { name: 'Dashboard', href: '/dashboard' },
   { name: 'Profile', href: '/dashboard/profile' },
+  { name: 'Account Management', href: '/dashboard/account-management', adminOnly: true },
   { name: 'Users', href: '/dashboard/users', adminOnly: true },
 ]
 
 export function DashboardNav({ user }: DashboardNavProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const pathname = usePathname()
-  const isAdmin = user.userLevel?.position === 'National' || user.userLevel?.position === 'Regional'
+  
+  // Updated to include 'Admin' as well as 'National' and 'Regional'
+  const isAdmin = user.userLevel?.position === 'National' || 
+                  user.userLevel?.position === 'Regional' ||
+                  user.userLevel?.position === 'Admin'
 
   const filteredNavigation = navigation.filter(item => 
     !item.adminOnly || isAdmin
