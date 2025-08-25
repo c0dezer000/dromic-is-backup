@@ -280,7 +280,7 @@ export async function GET(request: NextRequest) {
             }
           }
         },
-        orderBy: { reported_datetime: 'desc' },
+        orderBy: { created_at: 'desc' }, // Changed from reported_datetime to created_at
       });
     } else {
       // Non-LGU/FO: fetch all incidents
@@ -314,7 +314,7 @@ export async function GET(request: NextRequest) {
             }
           }
         },
-        orderBy: { reported_datetime: 'desc' },
+        orderBy: { created_at: 'desc' }, // Changed from reported_datetime to created_at
       });
     }
     // If the requestor is not an LGU user, remove merged child incidents from the result set so that
@@ -492,7 +492,8 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
-    const reportedDate = dateOfOccurrence || now;
+    // Variable not needed since reported_datetime column doesn't exist
+    // const reportedDate = dateOfOccurrence || now;
 
     // Helper to build region object with formatted name: "Region I (Ilocos Region)"
     const buildRegionObject = (region?: string, region_name?: string) => {
@@ -530,61 +531,45 @@ export async function POST(request: NextRequest) {
         disaster_type: body.disaster_type || 'Other',
         category: body.category || 'Natural Disaster',
         overall_status: body.detail_status || 'Draft',
-        reported_datetime: reportedDate,
+        // reported_datetime column doesn't exist in the database
+        // reported_datetime: reportedDate,
         summary: body.summary || '',
         created_by: session.user.id,
         created_at: now,
-        // Persist region as an object with a `name` property formatted like: "Region I (Ilocos Region)"
-  // If LGU and region not provided in body, use submitter profile region
-  region: buildRegionObject(body.region || (isLGU ? fallbackRegion : undefined), body.region_name || (isLGU ? fallbackRegion : undefined)),
-        // Persist subcategory on incident level as well (client uses 'subcategory')
-        sub_category: body.subcategory || null,
+        // Prefer human-readable names when available (sent as region_name, province_name, etc.)
+        region: body.region ? { 
+          code: body.region,
+          name: body.region_name || body.region
+        } : undefined,
       }
     });
 
-    // Optionally create one or more incident_details only if provided
-    const createdDetails: any[] = [];
-
-    const createOneDetail = async (d: any) => {
-      const hasBarangay = !!(d.barangay_name || d.barangay);
-      const hasMeaningful = hasBarangay
-        || Number(d.affected_families || 0) > 0
-        || Number(d.affected_individuals || 0) > 0
-        || Number(d.families_4ps || 0) > 0
-        || Number(d.partially_damaged || 0) > 0
-        || Number(d.totally_damaged || 0) > 0
-        || (!!(d.summary || '').toString().trim());
-      if (!hasMeaningful) return null;
-
-    // Derive detail-level location values; prefer explicit detail values, then body-level, then LGU profile fallbacks
-    const detailRegionRaw = d.region || d.region_name || body.region || body.region_name || (isLGU ? fallbackRegion : null);
-    const detailProvince = d.province_name || d.province || body.province_name || body.province || (isLGU ? fallbackProvince : null);
-    const detailCity = d.city_name || d.city || body.city_name || body.city || (isLGU ? fallbackCityMunicipality : null);
-
-    const det = await db.incident_details.create({
-        data: {
-          id: crypto.randomUUID(),
-          incident_id: incidentId,
-      // Store region as string in incident_details (schema uses string for details). Use the formatted name when possible.
-      region: (buildRegionObject(detailRegionRaw, detailRegionRaw)?.name) || null,
-      province: detailProvince || null,
-      city_municipality: detailCity || null,
-          barangay: d.barangay_name || d.barangay || null,
-          affected_families: d.affected_families || 0,
-          affected_individuals: d.affected_individuals || 0,
-          families_4ps: d.families_4ps || 0,
-          disaster_type: d.disaster_type || body.disaster_type || 'Other',
-          category: d.category || body.category || 'Natural Disaster',
-          sub_category: d.sub_category || d.subcategory || body.subcategory || null,
-          sub_incident_name: d.sub_incident_name || body.incident_name || null,
-          detail_status: d.detail_status || body.detail_status || 'Draft',
-          summary: d.summary || body.summary || '',
-          reported_datetime: d.reported_datetime ? new Date(d.reported_datetime) : reportedDate,
-          created_by: session.user.id,
-          created_at: now,
-          updated_at: now,
-        }
-      });
+    // Create corresponding incident_details record with the actual data
+    const incidentDetail = await db.incident_details.create({
+      data: {
+        id: crypto.randomUUID(),
+        incident_id: incidentId,
+        // Store human-readable names where provided, else fall back to codes
+        region: body.region_name || body.region || null,
+        province: body.province_name || body.province || null,
+        city_municipality: body.city_name || body.city || null,
+        barangay: body.barangay_name || body.barangay || null,
+        affected_families: body.affected_families || 0,
+        affected_individuals: body.affected_individuals || 0,
+        families_4ps: body.families_4ps || 0,
+        disaster_type: body.disaster_type || 'Other',
+        category: body.category || 'Natural Disaster',
+        sub_category: body.subcategory || null,
+        sub_incident_name: body.incident_name || null,
+        detail_status: body.detail_status || 'Draft',
+        summary: body.summary || '',
+        // reported_datetime column doesn't exist in the database
+        // reported_datetime: reportedDate,
+        created_by: session.user.id,
+        created_at: now,
+        updated_at: now,
+      }
+    });
 
       if ((d.partially_damaged || d.totally_damaged)) {
         await db.incident_damaged_houses_assessment.create({
