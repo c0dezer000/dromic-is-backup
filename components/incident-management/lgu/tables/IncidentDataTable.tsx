@@ -80,6 +80,7 @@ interface IncidentDataTableProps {
     setLocalIncidents(incidents || [])
   }, [incidents])
   const { data: session } = useSession()
+  const router = useRouter()
   const isFOUser = (() => {
     if (!session || !session.user) return false
     const lvl = (session.user as any).userLevel?.position || ''
@@ -229,9 +230,11 @@ interface IncidentDataTableProps {
               </CardTitle>
               <ActionMenu
                 actions={[
-                  { label: 'View Details', onClick: () => toggleExpand(incident.id) },
+                  { label: 'View Details', onClick: () => router.push(`/incidentmanagement?incidentId=${encodeURIComponent(incident.id)}`) },
                   // FO users can jump straight to the validation workflow for this incident
                   ...(isFOUser ? [{ label: 'Validate', onClick: () => { onRequestValidate?.(incident.id) } }] : []),
+                  // LGU users can add evacuation centers (opens full-page one-pager)
+                  ...(!isFOUser ? [{ label: 'Add evacuation center', onClick: () => { router.push(`/dashboard/evacuation?incidentId=${encodeURIComponent(incident.id)}`) } }] : []),
                   { label: isGenerating ? 'Generating...' : 'Generate Report', onClick: () => { if (!isGenerating) handleGenerateReport() } },
                   { label: 'Delete', onClick: () => handleDeleteIncident(incident.id), danger: true },
                 ]}
@@ -310,6 +313,7 @@ interface IncidentDataTableProps {
           </Card>
         );
   })}
+  {/* Evacuation center one-pager opens in a separate page under /dashboard/evacuation */}
       {incidents.length === 0 && (
         <div className="text-center py-8 text-gray-500">
           <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-gray-300" />

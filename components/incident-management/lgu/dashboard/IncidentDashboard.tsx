@@ -3,11 +3,13 @@
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { signOut } from 'next-auth/react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { AlertTriangle, Users, Clock, MapPin, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import IncidentDetailForm from '@/components/incident-management/lgu/forms/incident-detail-form';
 import IncidentDataTable from '@/components/incident-management/lgu/tables/IncidentDataTable';
+import ReportsAnalyticsPanel from '@/components/incident-management/lgu/ReportsAnalyticsPanel';
 
 interface Incident {
   id: string;
@@ -28,6 +30,10 @@ interface Incident {
 
 // Fetch incidents from API
 export default function IncidentDashboard() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const incidentId = searchParams.get('incidentId');
+  
   const [activeTab, setActiveTab] = useState('my-reports');
   // Remove modal logic
   const { data: session } = useSession();
@@ -65,6 +71,13 @@ export default function IncidentDashboard() {
     };
     fetchData();
   }, []);
+
+  // Handle URL changes and tab switching based on incidentId
+  useEffect(() => {
+    if (incidentId) {
+      setActiveTab('reports-analytics');
+    }
+  }, [incidentId]);
 
   const refreshIncidents = async () => {
     setLoading(true);
@@ -130,7 +143,13 @@ export default function IncidentDashboard() {
             <button
               key={tab}
               className={`px-6 py-3 rounded-t-lg font-medium text-gray-700 bg-gray-100 border-b-2 ${activeTab === tab ? 'border-gray-900 bg-white' : 'border-transparent'}`}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => {
+                setActiveTab(tab);
+                // Clear incidentId from URL when switching away from reports-analytics
+                if (tab !== 'reports-analytics' && incidentId) {
+                  router.push('/incidentmanagement');
+                }
+              }}
             >
               {tab === 'my-reports' && 'My Reports'}
               {tab === 'submit-reports' && 'Submit Reports'}
@@ -250,6 +269,41 @@ export default function IncidentDashboard() {
             </div>
             {/* Pass only incidents that have rejected details into the Validation view */}
             <IncidentDataTable incidents={incidents.filter(i => (i as any).has_rejected_details)} onRefresh={refreshIncidents} />
+          </div>
+        )}
+        {activeTab === 'reports-analytics' && (
+          <div className="bg-white rounded-xl shadow p-8">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-2xl font-bold">Reports & Analytics</h2>
+                <p className="text-gray-500">Detailed incident reports and analytics</p>
+              </div>
+              {incidentId && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    router.push('/incidentmanagement');
+                    setActiveTab('my-reports');
+                  }}
+                >
+                  Back to Reports
+                </Button>
+              )}
+            </div>
+            {incidentId ? (
+              <ReportsAnalyticsPanel incidentId={incidentId} />
+            ) : (
+              <div className="text-center py-12">
+                <p className="text-gray-500">Select an incident from the "My Reports" tab to view detailed analytics.</p>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setActiveTab('my-reports')}
+                  className="mt-4"
+                >
+                  Go to My Reports
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>

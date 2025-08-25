@@ -1,0 +1,241 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+
+export async function GET(req: NextRequest) {
+  try {
+    const session = await auth()
+    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const { searchParams } = new URL(req.url)
+    const incidentId = searchParams.get('incidentId')
+    const detailId = searchParams.get('detailId')
+    const reportId = searchParams.get('id')
+
+    let whereCondition: any = {}
+
+    if (reportId) {
+      whereCondition.evacuation_report_id = reportId
+    } else if (detailId) {
+      whereCondition.detail_id = detailId
+    } else if (incidentId) {
+      // Find evacuation centers linked to incident details of this incident
+      const incidentDetails = await db.incident_details.findMany({
+        where: { incident_id: incidentId },
+        select: { id: true }
+      })
+      const detailIds = incidentDetails.map(d => d.id)
+      if (detailIds.length > 0) {
+        whereCondition.detail_id = { in: detailIds }
+      } else {
+        return NextResponse.json({ ok: true, reports: [] })
+      }
+    } else {
+      return NextResponse.json({ error: 'Missing required parameter: incidentId, detailId, or id' }, { status: 400 })
+    }
+
+    const reports = await db.evacuation_center_report.findMany({
+      where: whereCondition,
+      include: {
+        evacuation_center_contacts: true,
+        evacuation_center_facilities: true,
+        evacuee_demographics: true,
+        evacuee_sectoral_group: true,
+        incident_details: {
+          select: {
+            id: true,
+            incident_id: true,
+            barangay: true,
+            city_municipality: true,
+            province: true,
+            region: true
+          }
+        }
+      },
+      orderBy: { created_at: 'desc' }
+    })
+
+    return NextResponse.json({ ok: true, reports })
+  } catch (err: any) {
+    console.error('GET /api/evacuation-centers error', err)
+    if (err && typeof err === 'object' && 'code' in err && err.code === 'P1001') {
+      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 })
+    }
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 })
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await auth()
+    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const body = await req.json()
+
+    // Basic validation
+    if (!body || !body.name_of_evacuation_center || String(body.name_of_evacuation_center).trim() === '') {
+      return NextResponse.json({ error: 'Evacuation center name is required' }, { status: 400 })
+    }
+
+    // Prepare helpers to coerce numbers safely
+    const asInt = (v: any) => {
+      if (v === undefined || v === null || v === '') return 0
+      const n = Number(v)
+      return Number.isFinite(n) ? Math.trunc(n) : 0
+    }
+
+    const now = new Date()
+    const reportId = crypto.randomUUID()
+
+    // Build payloads
+    const reportPayload: any = {
+      evacuation_report_id: reportId,
+      detail_id: body.detail_id || null,
+      name_of_evacuation_center: body.name_of_evacuation_center,
+      address: body.address || null,
+      origin_brgy_name: body.origin_brgy_name || null,
+      origin_brgy_count: asInt(body.origin_brgy_count),
+      inside_ec_families_cumulative: asInt(body.inside_ec_families_cumulative),
+      inside_ec_families_now: asInt(body.inside_ec_families_now),
+      inside_ec_persons_cumulative: asInt(body.inside_ec_persons_cumulative),
+      inside_ec_persons_now: asInt(body.inside_ec_persons_now),
+      outside_ec_families_cumulative: asInt(body.outside_ec_families_cumulative),
+      outside_ec_families_now: asInt(body.outside_ec_families_now),
+      outside_ec_persons_cumulative: asInt(body.outside_ec_persons_cumulative),
+      outside_ec_persons_now: asInt(body.outside_ec_persons_now),
+      latitude: body.latitude || null,
+      longitude: body.longitude || null,
+      evacuation_center_status: body.evacuation_center_status || null,
+      capacity: asInt(body.capacity),
+      selected_ec_id: body.selected_ec_id || null,
+      created_by: session.user.id,
+      created_at: now,
+      updated_at: now,
+    }
+
+    // Contacts
+    const contactsPayload: any = {
+      contact_id: crypto.randomUUID(),
+      evacuation_report_id: reportId,
+      manager_name: body.manager_name || '',
+      manager_mobile: body.manager_mobile || null,
+      manager_email: body.manager_email || null,
+      assistant_name: body.assistant_name || null,
+      assistant_mobile: body.assistant_mobile || null,
+      assistant_email: body.assistant_email || null,
+      evacuation_center_status: body.evacuation_center_status || null,
+      created_by: session.user.id,
+      created_at: now,
+      updated_at: now,
+    }
+
+    // Facilities
+    const facilitiesPayload: any = {
+      facility_id: crypto.randomUUID(),
+      evacuation_report_id: reportId,
+      latrines_male: asInt(body.latrines_male),
+      latrines_female: asInt(body.latrines_female),
+      latrines_common: asInt(body.latrines_common),
+      toilet_male: asInt(body.toilet_male),
+      toilet_female: asInt(body.toilet_female),
+      toilet_common: asInt(body.toilet_common),
+      bathing_area_male: asInt(body.bathing_area_male),
+      bathing_area_female: asInt(body.bathing_area_female),
+      bathing_area_common: asInt(body.bathing_area_common),
+      child_friendly_spaces: asInt(body.child_friendly_spaces),
+      women_friendly_spaces: asInt(body.women_friendly_spaces),
+      health_facility: asInt(body.health_facility),
+      prayer_rooms: asInt(body.prayer_rooms),
+      community_kitchens: asInt(body.community_kitchens),
+      handwashing_facility: asInt(body.handwashing_facility),
+      livestock_area: asInt(body.livestock_area),
+      help_desk_info_boards: asInt(body.help_desk_info_boards),
+      storage_area: asInt(body.storage_area),
+      laundry_space: asInt(body.laundry_space),
+      compost_pit: asInt(body.compost_pit),
+      sealed: asInt(body.sealed),
+      created_by: session.user.id,
+      created_at: now,
+      updated_at: now,
+    }
+
+    // Demographics
+    const demographicsPayload: any = {
+      report_sex_age_id: crypto.randomUUID(),
+      evacuation_report_id: reportId,
+      infant_male_cumulative: asInt(body.infant_male_cumulative),
+      infant_male_now: asInt(body.infant_male_now),
+      infant_female_cumulative: asInt(body.infant_female_cumulative),
+      infant_female_now: asInt(body.infant_female_now),
+      toddler_male_cumulative: asInt(body.toddler_male_cumulative),
+      toddler_male_now: asInt(body.toddler_male_now),
+      toddler_female_cumulative: asInt(body.toddler_female_cumulative),
+      toddler_female_now: asInt(body.toddler_female_now),
+      preschool_male_cumulative: asInt(body.preschool_male_cumulative),
+      preschool_male_now: asInt(body.preschool_male_now),
+      preschool_female_cumulative: asInt(body.preschool_female_cumulative),
+      preschool_female_now: asInt(body.preschool_female_now),
+      school_age_male_cumulative: asInt(body.school_age_male_cumulative),
+      school_age_male_now: asInt(body.school_age_male_now),
+      school_age_female_cumulative: asInt(body.school_age_female_cumulative),
+      school_age_female_now: asInt(body.school_age_female_now),
+      teenage_male_cumulative: asInt(body.teenage_male_cumulative),
+      teenage_male_now: asInt(body.teenage_male_now),
+      teenage_female_cumulative: asInt(body.teenage_female_cumulative),
+      teenage_female_now: asInt(body.teenage_female_now),
+      adult_male_cumulative: asInt(body.adult_male_cumulative),
+      adult_male_now: asInt(body.adult_male_now),
+      adult_female_cumulative: asInt(body.adult_female_cumulative),
+      adult_female_now: asInt(body.adult_female_now),
+      elderly_male_cumulative: asInt(body.elderly_male_cumulative),
+      elderly_male_now: asInt(body.elderly_male_now),
+      elderly_female_cumulative: asInt(body.elderly_female_cumulative),
+      elderly_female_now: asInt(body.elderly_female_now),
+      created_by: session.user.id,
+      created_at: now,
+      updated_at: now,
+    }
+
+    // Sectoral groups - map to evacuee_sectoral_group rows
+    const incomingGroups: any[] = Array.isArray(body.sectoral_groups) ? body.sectoral_groups : []
+    const sectoralPayloads = incomingGroups
+      .filter(g => g && (g.sectoral_type || g.male_now || g.female_now || g.male_cumulative || g.female_cumulative))
+      .map((g: any) => ({
+        sectoral_id: crypto.randomUUID(),
+        evacuation_report_id: reportId,
+        sectoral_type: g.sectoral_type || 'Other',
+        male_cumulative: asInt(g.male_cumulative),
+        male_now: asInt(g.male_now),
+        female_cumulative: asInt(g.female_cumulative),
+        female_now: asInt(g.female_now),
+        created_by: session.user.id,
+        created_at: now,
+        updated_at: now,
+      }))
+
+    // Persist in a transaction
+    const created = await db.$transaction(async (tx) => {
+      const report = await tx.evacuation_center_report.create({ data: reportPayload })
+
+      await tx.evacuation_center_contacts.create({ data: contactsPayload })
+      await tx.evacuation_center_facilities.create({ data: facilitiesPayload })
+      await tx.evacuee_demographics.create({ data: demographicsPayload })
+
+      if (sectoralPayloads.length > 0) {
+        for (const s of sectoralPayloads) {
+          await tx.evacuee_sectoral_group.create({ data: s })
+        }
+      }
+
+      return report
+    })
+
+    return NextResponse.json({ ok: true, evacuation_report_id: created.evacuation_report_id }, { status: 201 })
+  } catch (err: any) {
+    console.error('POST /api/evacuation-centers error', err)
+    if (err && typeof err === 'object' && 'code' in err && err.code === 'P1001') {
+      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 })
+    }
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 })
+  }
+}
