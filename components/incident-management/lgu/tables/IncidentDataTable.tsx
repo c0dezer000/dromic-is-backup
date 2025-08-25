@@ -9,6 +9,42 @@ import { toast } from 'sonner'
 import ActionMenu from '@/components/incident-management/ui/ActionMenu'
 import { useSession } from 'next-auth/react'
 
+// Small composer component used inside the inline viewer to post validation thread messages
+function DetailThreadComposer({ detailId, incidentId, onPosted }: { detailId: string, incidentId: string, onPosted?: (msg: any) => void }) {
+  const [text, setText] = useState('')
+  const [posting, setPosting] = useState(false)
+  const handlePost = async () => {
+    if (!text.trim()) return toast.error('Enter a message')
+    setPosting(true)
+    try {
+      const res = await fetch(`/api/incidents/${incidentId}/details/${detailId}/messages`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: text })
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        toast.error(json?.error || 'Failed to post message')
+        return
+      }
+      setText('')
+      toast.success('Message posted')
+      // Provide full response (message, updated detail, incident summary)
+      onPosted?.({ message: json.message || null, detail: json.detail || null, incident: json.incident || null })
+    } catch (e) {
+      console.error('Post message error', e)
+      toast.error('Failed to post message')
+    } finally { setPosting(false) }
+  }
+  return (
+    <div className="mt-3">
+      <textarea className="w-full border rounded-md px-3 py-2 text-sm" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a reply..." />
+      <div className="flex justify-end mt-2">
+        <Button size="sm" onClick={handlePost} disabled={posting || !text.trim()}>{posting ? 'Posting...' : 'Reply'}</Button>
+      </div>
+    </div>
+  )
+}
+
 interface Incident {
   id: string;
   incident_name: string;
@@ -30,12 +66,28 @@ interface Incident {
 interface IncidentDataTableProps {
   incidents: Incident[];
   onRefresh?: () => void;
+  // Optional callback the parent can provide to start the validation workflow for an incident
+  onRequestValidate?: (incidentId: string) => void;
 }
 
-const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => {
+  const IncidentDataTable = ({ incidents, onRefresh, onRequestValidate }: IncidentDataTableProps) => {
   const [isGenerating, setIsGenerating] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<string>('ALL') // ALL | INITIAL | PROGRESS | FIRST_AND_FINAL | TERMINAL
+  const [activeTab, setActiveTab] = useState<string>('ALL') // ALL | INITIAL | PROGRESS | FIRST_AND_FINAL | TERMINAL | VALIDATION
+  const [localIncidents, setLocalIncidents] = useState<Incident[]>(incidents)
+  // Keep localIncidents in sync when the prop updates
+  useEffect(() => {
+    setLocalIncidents(incidents || [])
+  }, [incidents])
+  const { data: session } = useSession()
+  const isFOUser = (() => {
+    if (!session || !session.user) return false
+    const lvl = (session.user as any).userLevel?.position || ''
+    const role = (session.user as any).role || ''
+    const position = String(lvl).toLowerCase()
+    const roleStr = String(role).toLowerCase()
+    return position === 'fo' || position.includes('field') || position.includes('fo') || roleStr === 'fo' || roleStr.includes('field') || roleStr.includes('fo')
+  })()
   const NEW_THRESHOLD_MS = 24 * 60 * 60 * 1000 // 24 hours
   const isNewIncident = (inc: any) => {
     try {
@@ -93,13 +145,18 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
       toast.error('An error occurred while deleting the incident');
     }
   }
-  const filteredIncidents = incidents.filter(i => activeTab === 'ALL' || ((i.report_type||'').toUpperCase() === activeTab))
-  const tabs = [
-    { key: 'ALL', label: `All (${incidents.length})` },
-    { key: 'INITIAL', label: `Initial (${incidents.filter(i => (i.report_type||'').toUpperCase() === 'INITIAL').length})` },
-    { key: 'PROGRESS', label: `Progress (${incidents.filter(i => (i.report_type||'').toUpperCase() === 'PROGRESS').length})` },
-    { key: 'FIRST_AND_FINAL', label: `First & Final (${incidents.filter(i => (i.report_type||'').toUpperCase() === 'FIRST_AND_FINAL').length})` },
-    { key: 'TERMINAL', label: `Terminal (${incidents.filter(i => (i.report_type||'').toUpperCase() === 'TERMINAL').length})` },
+  const filteredIncidents = (localIncidents || incidents).filter(i => {
+    if (activeTab === 'ALL') return true
+    if (activeTab === 'VALIDATION') return Boolean((i as any).has_rejected_details)
+    return ((i.report_type||'').toUpperCase() === activeTab)
+  })
+    const tabs = [
+    { key: 'ALL', label: `All (${(localIncidents || incidents).length})` },
+    { key: 'INITIAL', label: `Initial (${(localIncidents || incidents).filter(i => (i.report_type||'').toUpperCase() === 'INITIAL').length})` },
+    { key: 'PROGRESS', label: `Progress (${(localIncidents || incidents).filter(i => (i.report_type||'').toUpperCase() === 'PROGRESS').length})` },
+    { key: 'FIRST_AND_FINAL', label: `First & Final (${(localIncidents || incidents).filter(i => (i.report_type||'').toUpperCase() === 'FIRST_AND_FINAL').length})` },
+    { key: 'TERMINAL', label: `Terminal (${(localIncidents || incidents).filter(i => (i.report_type||'').toUpperCase() === 'TERMINAL').length})` },
+    { key: 'VALIDATION', label: `Validation (${(localIncidents || incidents).filter(i => (i as any).has_rejected_details).length})` },
   ]
 
   return (
@@ -164,6 +221,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
                 <div className="flex items-center gap-2">
                   <span>{incidentName}</span>
                   {isNewIncident(incident) ? <Badge variant="destructive" className="ml-1">New</Badge> : null}
+                  {(incident as any).has_rejected_details ? <Badge variant="destructive" className="ml-1">Returned</Badge> : null}
                 </div>
                 {incident.overall_status === 'Active' ? <AlertTriangle className="h-4 w-4 text-red-500" /> : null}
                 {incident.overall_status === 'Monitoring' ? <Clock className="h-4 w-4 text-yellow-500" /> : null}
@@ -172,6 +230,8 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
               <ActionMenu
                 actions={[
                   { label: 'View Details', onClick: () => toggleExpand(incident.id) },
+                  // FO users can jump straight to the validation workflow for this incident
+                  ...(isFOUser ? [{ label: 'Validate', onClick: () => { onRequestValidate?.(incident.id) } }] : []),
                   { label: isGenerating ? 'Generating...' : 'Generate Report', onClick: () => { if (!isGenerating) handleGenerateReport() } },
                   { label: 'Delete', onClick: () => handleDeleteIncident(incident.id), danger: true },
                 ]}
@@ -233,6 +293,17 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
                     setExpandedId(null)
                     onRefresh?.()
                   }}
+                  onIncidentUpdate={(summary: any) => {
+                    if (!summary || !summary.id) return
+                    setLocalIncidents((prev) => {
+                      const copy = JSON.parse(JSON.stringify(prev || [])) as any[]
+                      const idx = copy.findIndex(c => c.id === summary.id)
+                      if (idx >= 0) {
+                        copy[idx] = { ...copy[idx], ...summary }
+                      }
+                      return copy
+                    })
+                  }}
                 />
               )}
             </CardContent>
@@ -278,11 +349,13 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
 function IncidentInlineViewer({ 
   incidentId, 
   onClose, 
-  onSaved 
+  onSaved,
+  onIncidentUpdate,
 }: { 
   incidentId: string
   onClose: () => void
   onSaved?: () => void 
+  onIncidentUpdate?: (summary: any) => void
 }) {
   const router = useRouter()
   // session used to determine user role (FO vs LGU)
@@ -328,7 +401,12 @@ function IncidentInlineViewer({
     return missingBarangay && zeroNums && noSummary
   }
   // For rendering: show temp rows even if empty so the user can start filling them
-  const isRenderableDetail = (det: any) => !isDetailEmpty(det) || !!det._temp
+  const isRenderableDetail = (det: any) => {
+    if (!det) return false
+    const hasThread = Array.isArray(det.validation_thread) && det.validation_thread.length > 0
+    return !isDetailEmpty(det) || !!det._temp || hasThread
+  }
+
 
   useEffect(() => {
     let mounted = true
@@ -624,14 +702,31 @@ function IncidentInlineViewer({
         toast.error(json?.error || 'Validation failed')
         return
       }
-      // replace the detail with canonical server response if present
+      // Response shape: { ok: true, detail: <updatedDetail>, incident: <incidentSummary> }
+      const returnedDetail = (json && json.detail) ? json.detail : (json || null)
+      const incidentSummary = json?.incident || null
+  // merge returned detail (and optional incident summary) into current inline viewer state
       setData((prev: any) => {
         const copy = JSON.parse(JSON.stringify(prev || {}))
-        if (copy.incident_details && Array.isArray(copy.incident_details)) {
-          copy.incident_details[originalIdx] = json || copy.incident_details[originalIdx]
+        if (!copy.incident_details) copy.incident_details = []
+        if (returnedDetail) {
+          // find existing index for the detail id
+          const idx = copy.incident_details.findIndex((x: any) => x.id === returnedDetail.id)
+          if (idx >= 0) {
+            copy.incident_details[idx] = returnedDetail
+          } else if (typeof originalIdx === 'number') {
+            copy.incident_details[originalIdx] = returnedDetail
+          }
+        }
+        if (incidentSummary) {
+          if (typeof incidentSummary.validated_details === 'number') copy.validated_details = incidentSummary.validated_details
+          if (typeof incidentSummary.pending_details === 'number') copy.pending_details = incidentSummary.pending_details
+          if (typeof incidentSummary.total_details === 'number') copy.total_details = incidentSummary.total_details
         }
         return copy
       })
+  // inform parent card to update counts immediately
+  if (incidentSummary && typeof onIncidentUpdate === 'function') onIncidentUpdate(incidentSummary)
       toast.success('Validation saved')
     } catch (e) {
       console.error('Validate error', e)
@@ -962,41 +1057,118 @@ function IncidentInlineViewer({
                         <textarea className="w-full border rounded-md px-3 py-2 text-sm" rows={3} value={detail.summary || ''} onChange={(e) => updateField(`incident_details.${originalIdx}.summary`, e.target.value)} />
                       </div>
 
-                      {/* FO: Per-detail validation controls */}
+                      {/* Per-detail validation controls for FO, read-only view for LGU */}
                       {isFO ? (
-                        <div className="mt-4 p-3 border rounded bg-gray-50">
-                          <h6 className="text-sm font-medium text-gray-700 mb-2">Field Office Validation</h6>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-sm text-gray-600 mb-1">Decision</label>
-                              <select
-                                className="w-full border rounded-md px-3 py-2 text-sm"
-                                value={detail.validation_decision || ''}
-                                onChange={(e) => updateField(`incident_details.${originalIdx}.validation_decision`, e.target.value)}
-                              >
-                                <option value="">No action</option>
-                                <option value="accepted">Accept</option>
-                                <option value="rejected">Reject</option>
-                              </select>
+                        <>
+                          <div className="mt-4 p-3 border rounded bg-gray-50">
+                            <h6 className="text-sm font-medium text-gray-700 mb-2">Field Office Validation</h6>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-sm text-gray-600 mb-1">Decision</label>
+                                <select
+                                  className="w-full border rounded-md px-3 py-2 text-sm"
+                                  value={detail.validation_decision || ''}
+                                  onChange={(e) => updateField(`incident_details.${originalIdx}.validation_decision`, e.target.value)}
+                                >
+                                  <option value="">No action</option>
+                                  <option value="accepted">Accept</option>
+                                  <option value="rejected">Reject</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-sm text-gray-600 mb-1">Comments</label>
+                                <textarea
+                                  className="w-full border rounded-md px-3 py-2 text-sm"
+                                  rows={3}
+                                  value={detail.validation_comments || ''}
+                                  onChange={(e) => updateField(`incident_details.${originalIdx}.validation_comments`, e.target.value)}
+                                  placeholder="Comments (required when rejecting)"
+                                />
+                              </div>
                             </div>
-                            <div>
-                              <label className="block text-sm text-gray-600 mb-1">Comments</label>
-                              <textarea
-                                className="w-full border rounded-md px-3 py-2 text-sm"
-                                rows={3}
-                                value={detail.validation_comments || ''}
-                                onChange={(e) => updateField(`incident_details.${originalIdx}.validation_comments`, e.target.value)}
-                                placeholder="Comments (required when rejecting)"
-                              />
+                            <div className="mt-3 flex justify-end">
+                              <Button size="sm" onClick={() => detail.id && validateDetail(detail.id, originalIdx)} disabled={!detail.id}>
+                                Save Validation
+                              </Button>
                             </div>
                           </div>
-                          <div className="mt-3 flex justify-end">
-                            <Button size="sm" onClick={() => detail.id && validateDetail(detail.id, originalIdx)} disabled={!detail.id}>
-                              Save Validation
-                            </Button>
+
+                          {/* Show validation thread to FO as well so FO can see LGU replies */}
+                          {(Array.isArray(detail.validation_thread) && detail.validation_thread.length > 0) ? (
+                            <div className="mt-3 space-y-2">
+                              {detail.validation_thread.map((m: any) => (
+                                <div key={m.id} className="p-2 border rounded bg-white">
+                                  <div className="text-xs text-gray-500">{m.author_name || m.role} • {new Date(m.created_at).toLocaleString()}</div>
+                                  <div className="text-sm text-gray-800">{m.body}</div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
+
+                          {/* Composer for replies (FO can also reply) */}
+                          <div className="mt-3">
+                            <DetailThreadComposer detailId={detail.id} incidentId={incidentId} onPosted={(payload: any) => {
+                              // payload: { message, detail, incident }
+                              setData((prev: any) => {
+                                const copy = JSON.parse(JSON.stringify(prev || {}))
+                                if (payload?.detail) {
+                                  const idx = (copy.incident_details || []).findIndex((x: any) => x.id === payload.detail.id)
+                                  if (idx >= 0) copy.incident_details[idx] = payload.detail
+                                }
+                                if (payload?.incident) {
+                                  if (typeof payload.incident.validated_details === 'number') copy.validated_details = payload.incident.validated_details
+                                  if (typeof payload.incident.pending_details === 'number') copy.pending_details = payload.incident.pending_details
+                                  if (typeof payload.incident.total_details === 'number') copy.total_details = payload.incident.total_details
+                                }
+                                return copy
+                              })
+                              if (payload?.incident && typeof onIncidentUpdate === 'function') onIncidentUpdate(payload.incident)
+                            }} />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="mt-4 p-3 border rounded bg-gray-50">
+                          <h6 className="text-sm font-medium text-gray-700 mb-2">Validation</h6>
+                          <div className="text-sm text-gray-700">Decision: <span className="font-medium">{(detail.detail_status || '').toString() || 'Pending'}</span></div>
+                          {detail.validation_comments ? (
+                            <div className="mt-2 text-sm text-gray-600">
+                              <div className="font-medium">Comments</div>
+                              <div className="mt-1 whitespace-pre-wrap">{detail.validation_comments}</div>
+                            </div>
+                          ) : null}
+                          {(Array.isArray(detail.validation_thread) && detail.validation_thread.length > 0) ? (
+                            <div className="mt-3 space-y-2">
+                              {detail.validation_thread.map((m: any) => (
+                                <div key={m.id} className="p-2 border rounded bg-white">
+                                  <div className="text-xs text-gray-500">{m.author_name || m.role} • {new Date(m.created_at).toLocaleString()}</div>
+                                  <div className="text-sm text-gray-800">{m.body}</div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
+
+                          {/* Allow LGU to reply to the validation thread */}
+                          <div className="mt-3">
+                            <DetailThreadComposer detailId={detail.id} incidentId={incidentId} onPosted={(payload: any) => {
+                              // payload: { message, detail, incident }
+                              setData((prev: any) => {
+                                const copy = JSON.parse(JSON.stringify(prev || {}))
+                                if (payload?.detail) {
+                                  const idx = (copy.incident_details || []).findIndex((x: any) => x.id === payload.detail.id)
+                                  if (idx >= 0) copy.incident_details[idx] = payload.detail
+                                }
+                                if (payload?.incident) {
+                                  if (typeof payload.incident.validated_details === 'number') copy.validated_details = payload.incident.validated_details
+                                  if (typeof payload.incident.pending_details === 'number') copy.pending_details = payload.incident.pending_details
+                                  if (typeof payload.incident.total_details === 'number') copy.total_details = payload.incident.total_details
+                                }
+                                return copy
+                              })
+                              if (payload?.incident && typeof onIncidentUpdate === 'function') onIncidentUpdate(payload.incident)
+                            }} />
                           </div>
                         </div>
-                      ) : null}
+                      )}
                     </div>
                   )
                 })}
@@ -1005,50 +1177,52 @@ function IncidentInlineViewer({
           })}
         </div>
 
-          {/* Validation / Report Type Section (placed below Summary) */}
-          <div className="mt-4">
-            <h5 className="text-md font-medium text-gray-700 mb-2">Validation & Report Type</h5>
+          {/* Validation / Report Type Section (placed below Summary) - visible only to FO users */}
+          {isFO && (
+            <div className="mt-4">
+              <h5 className="text-md font-medium text-gray-700 mb-2">Validation & Report Type</h5>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Report Type</label>
-                <select
-                  className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={d.report_type || dd.report_type || d.report_type || ''}
-                  onChange={(e) => updateField('report_type', e.target.value)}
-                >
-                  <option value="INITIAL">Initial Report</option>
-                  <option value="PROGRESS">Progress Report</option>
-                  <option value="FIRST_AND_FINAL">First and Final</option>
-                  <option value="TERMINAL">Terminal Report</option>
-                </select>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Report Type</label>
+                  <select
+                    className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    value={d.report_type || dd.report_type || d.report_type || ''}
+                    onChange={(e) => updateField('report_type', e.target.value)}
+                  >
+                    <option value="INITIAL">Initial Report</option>
+                    <option value="PROGRESS">Progress Report</option>
+                    <option value="FIRST_AND_FINAL">First and Final</option>
+                    <option value="TERMINAL">Terminal Report</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Validation Decision</label>
+                  <select
+                    className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    value={d.validation_decision || ''}
+                    onChange={(e) => updateField('validation_decision', e.target.value)}
+                  >
+                    <option value="">No action</option>
+                    <option value="accepted">Accept</option>
+                    <option value="rejected">Reject</option>
+                  </select>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Validation Decision</label>
-                <select
+              <div className="mt-3">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Validation Comments</label>
+                <textarea
                   className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={d.validation_decision || ''}
-                  onChange={(e) => updateField('validation_decision', e.target.value)}
-                >
-                  <option value="">No action</option>
-                  <option value="accepted">Accept</option>
-                  <option value="rejected">Reject</option>
-                </select>
+                  rows={3}
+                  value={d.validation_comments || ''}
+                  onChange={(e) => updateField('validation_comments', e.target.value)}
+                  placeholder="Comments (required when rejecting)"
+                />
               </div>
             </div>
-
-            <div className="mt-3">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Validation Comments</label>
-              <textarea
-                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                rows={3}
-                value={d.validation_comments || ''}
-                onChange={(e) => updateField('validation_comments', e.target.value)}
-                placeholder="Comments (required when rejecting)"
-              />
-            </div>
-          </div>
+          )}
 
         {/* Action buttons */}
         <div className="flex items-center gap-3 pt-4 border-t">
@@ -1076,6 +1250,7 @@ function IncidentInlineViewer({
             Cancel
           </Button>
         </div>
+  {/* Validation conversation intentionally removed - per-detail threads are not shown here */}
       </div>
     </div>
   )

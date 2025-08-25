@@ -451,9 +451,14 @@ export async function GET(request: NextRequest) {
         }
       };
     });
+    // Add a lightweight boolean indicating presence of rejected details so UI can filter into Validation tab
+    const incidentsWithFlag = incidentsWithTotals.map((inc: any) => ({
+      ...inc,
+      has_rejected_details: (inc.incident_details || []).some((d: any) => (d.detail_status || '').toString().toLowerCase() === 'rejected')
+    }))
 
     console.log(`Returning incidents with totals: ${incidentsWithTotals.length}`);
-    return NextResponse.json(incidentsWithTotals);
+  return NextResponse.json(incidentsWithFlag);
   } catch (error) {
     console.error('Incidents fetch error:', error);
     // Handle database connectivity issues gracefully

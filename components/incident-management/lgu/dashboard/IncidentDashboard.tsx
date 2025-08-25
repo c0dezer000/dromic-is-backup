@@ -221,6 +221,37 @@ export default function IncidentDashboard() {
             />
           </div>
         )}
+        {activeTab === 'validation-workflow' && (
+          <div className="bg-white rounded-xl shadow p-8">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-2xl font-bold">Validation Workflow</h2>
+                <p className="text-gray-500">Manage reports returned for review by your office.</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="text-sm text-gray-600">From</label>
+                <select
+                  className="border rounded-md px-3 py-2 text-sm"
+                  value={''}
+                  onChange={() => { /* intentionally left simple; filtering controlled below if needed */ }}
+                >
+                  <option value="">All</option>
+                  <option value="lgus">Filed by LGU</option>
+                  <option value="fo">Filed by FO</option>
+                </select>
+              </div>
+            </div>
+            <div className="mb-6">
+              <input
+                type="text"
+                placeholder="Search by incident name or barangay..."
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-700 focus:outline-none focus:ring-2 focus:ring-dromic-blue-500"
+              />
+            </div>
+            {/* Pass only incidents that have rejected details into the Validation view */}
+            <IncidentDataTable incidents={incidents.filter(i => (i as any).has_rejected_details)} onRefresh={refreshIncidents} />
+          </div>
+        )}
       </div>
     </div>
   );
