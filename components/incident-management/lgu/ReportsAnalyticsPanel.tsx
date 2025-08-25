@@ -17,6 +17,7 @@ import {
   Eye
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { IncidentInlineViewer } from '@/components/incident-management/lgu/tables/IncidentDataTable';
 import EvacuationCenterPreview from '@/components/evacuation/EvacuationCenterPreview';
 
 interface IncidentDetail {
@@ -93,10 +94,11 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedEvacReport, setSelectedEvacReport] = useState<EvacuationCenterReport | null>(null);
+  const [viewerDetailId, setViewerDetailId] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    const fetchData = async () => {
+  const fetchData = async () => {
       try {
         setLoading(true);
         setError(null);
@@ -134,6 +136,19 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
       fetchData();
     }
   }, [incidentId]);
+
+  // Helper to refresh just the incident
+  const fetchIncident = async () => {
+    if (!incidentId) return;
+    try {
+      const res = await fetch(`/api/incidents/${incidentId}`);
+      if (!res.ok) return;
+      const json = await res.json();
+      setIncident(json);
+    } catch (e) {
+      // ignore
+    }
+  };
 
   const handleCreateEvacuationCenter = () => {
     router.push(`/dashboard/evacuation?incidentId=${incidentId}${detailId ? `&detailId=${detailId}` : ''}`);
@@ -265,11 +280,13 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
       <Card>
         <CardContent className="p-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="incident-details">Incident Details</TabsTrigger>
-              <TabsTrigger value="evacuation-center">Evacuation Center</TabsTrigger>
-            </TabsList>
+            <div className="p-0 border-b">
+              <TabsList className="grid w-full grid-cols-3 gap-2">
+                <TabsTrigger value="overview" className="flex items-center justify-center gap-2 py-2">Overview</TabsTrigger>
+                <TabsTrigger value="incident-details" className="flex items-center justify-center gap-2 py-2">Incident Details</TabsTrigger>
+                <TabsTrigger value="evacuation-center" className="flex items-center justify-center gap-2 py-2">Evacuation Center</TabsTrigger>
+              </TabsList>
+            </div>
 
             <TabsContent value="overview" className="mt-6">
               <div className="space-y-6">
@@ -371,7 +388,25 @@ export default function ReportsAnalyticsPanel({ incidentId, detailId }: ReportsA
                             </div>
                           </div>
                         )}
+                        <div className="mt-3 flex justify-end">
+                          <Button size="sm" variant="ghost" onClick={() => { setActiveTab('incident-details'); setViewerDetailId(prev => prev === detail.id ? null : detail.id); }} className="flex items-center gap-2">
+                            <Eye className="h-4 w-4" />
+                            {viewerDetailId === detail.id ? 'Hide full details' : 'View full details'}
+                          </Button>
+                        </div>
                       </CardContent>
+                      {/* Inline viewer collapsible placed under the detail card */}
+                      {viewerDetailId === detail.id && (
+                        <div className="mt-3">
+                          <IncidentInlineViewer
+                            incidentId={incidentId}
+                            focusDetailId={detail.id}
+                            onClose={() => setViewerDetailId(null)}
+                            onSaved={() => { fetchIncident(); setViewerDetailId(null); }}
+                            onIncidentUpdate={() => { /* parent can refresh if needed */ }}
+                          />
+                        </div>
+                      )}
                     </Card>
                   ))
                 ) : (
