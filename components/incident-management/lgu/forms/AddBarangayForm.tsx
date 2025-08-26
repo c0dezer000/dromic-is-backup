@@ -34,49 +34,139 @@ export default function AddBarangayForm({ incident, onSaved, onCancel }: Props) 
   const [filteredCities, setFilteredCities] = useState<any[]>([])
   const [filteredBarangays, setFilteredBarangays] = useState<any[]>([])
 
-  // Load location data on mount
+  // Load location data from public/psgc on mount (client-side)
   useEffect(() => {
+    const base = '/psgc'
+    const read = (url: string) => fetch(url).then(r => r.json()).catch(() => [])
+
+  const normalize = (items: any[], codeKeys: string[], nameKeys: string[], parentKeys: string[] = []) => {
+      return (items || []).map((it: any) => {
+        const find = (cands: string[]) => {
+          for (const k of cands) if (it[k] !== undefined) return it[k]
+          return undefined
+        }
+        const code = find(codeKeys) ?? find(['code', 'psgc_id', 'psgc']) ?? undefined
+        const name = find(nameKeys) ?? find(['name']) ?? undefined
+        let parent = ''
+        if (parentKeys.length) {
+          parent = (find(parentKeys) ?? '')
+        } else if (code) {
+          // derive parent based on geographic_level or code pattern
+          const lvl = (it.geographic_level || it.geographicLevel || '').toString().toLowerCase()
+          const c = String(code)
+          if (lvl.startsWith('reg')) {
+            parent = ''
+          } else if (lvl.startsWith('prov')) {
+            // province -> region: first 2 chars + 8 zeros
+            parent = c.slice(0,2) + '00000000'
+          } else if (lvl.startsWith('city') || lvl.startsWith('mun') || lvl.startsWith('m')) {
+            // city -> province: first 4 chars + 6 zeros
+            parent = c.slice(0,4) + '000000'
+          } else if (lvl.startsWith('bgy') || lvl.startsWith('barangay')) {
+            // barangay -> city: first 7 chars + 3 zeros
+            parent = c.slice(0,7) + '000'
+          }
+        }
+  const cleanCode = code ? String(code).trim() : ''
+  const cleanName = name ? String(name).trim() : ''
+  return { code: cleanCode, name: cleanName, parent: parent ? String(parent).trim() : '' }
+      }).filter((x: any) => x.code && x.name)
+    }
+
     Promise.all([
-      fetch('/data/psgc_regions_1q23.json').then(r => r.json()).catch(() => []),
-      fetch('/data/psgc_provinces_1q23.json').then(r => r.json()).catch(() => []),
-      fetch('/data/psgc_cities_1q23.json').then(r => r.json()).catch(() => []),
-      fetch('/data/psgc_barangays_1q23.json').then(r => r.json()).catch(() => []),
+      read(`${base}/region.json`),
+      read(`${base}/province.json`),
+      // prefer psgc_city_1q23.json but fallback to municipal-city.json
+      read(`${base}/psgc_city_1q23.json`).then(d => d.length ? d : read(`${base}/municipal-city.json`)).catch(() => []),
+      read(`${base}/psgc_barangays_1q23.json`)
     ])
-    .then(([regionData, provinceData, cityData, barangayData]) => {
-      setRegions(regionData)
-      setProvinces(provinceData)
-      setCities(cityData)
-      setBarangays(barangayData)
-    })
-    .catch(e => console.error('Failed to load location data:', e))
+      .then(([regionData, provinceData, cityData, barangayData]) => {
+        try {
+          const regs = normalize(regionData, ['region_code', 'regioncode', 'code'], ['region_name', 'name', 'region']).sort((a,b) => a.name.localeCompare(b.name))
+          const provs = normalize(provinceData, ['province_code', 'provincecode', 'code'], ['province_name', 'name', 'province'])
+          const cits = normalize(cityData, ['city_code', 'citycode', 'code'], ['city_name', 'name', 'city_municipality', 'city'])
+          const brgys = normalize(barangayData, ['barangay_code', 'brgy_code', 'code'], ['barangay_name', 'name', 'brgy_name', 'barangay'])
+          console.info('PSGC loaded:', { regions: regs.length, provinces: provs.length, cities: cits.length, barangays: brgys.length })
+          setRegions(regs)
+          setProvinces(provs)
+          setCities(cits)
+          setBarangays(brgys)
+        } catch (e) {
+          console.error('PSGC normalize failed', e)
+        }
+      })
+      .catch(e => console.error('Failed to load PSGC data', e))
   }, [])
 
   // Location change handlers
   const handleRegionChange = (code: string) => {
     setRegion(code)
-    const matchedProvinces = provinces.filter((p: any) => p.region === code)
-    setFilteredProvinces(matchedProvinces)
+    // fetch provinces for region
+  setFilteredProvinces([])
     setFilteredCities([])
     setFilteredBarangays([])
     setProvince('')
     setCity('')
     setBarangay('')
+    if (!code) return
+  // filter client-side by constructing expected region parent code and matching
+  try {
+    const prefix = String(code).slice(0,2)
+    console.debug('provinces sample', provinces.slice(0,6).map(p=>({code:p.code,name:p.name,parent:p.parent})))
+    const opts = provinces.filter((p: any) => String(p.code || '').startsWith(prefix))
+    console.debug('handleRegionChange', { region: code, prefix, provinces: provinces.length, matches: opts.length })
+    setFilteredProvinces(opts)
+    if ((opts || []).length === 0) {
+      // Region has no provinces (e.g., NCR) — load cities directly under region
+      const cityOpts = cities.filter((c: any) => String(c.code || '').startsWith(prefix))
+      console.debug('region has no provinces, loading region-level cities', { region: code, prefix, cityMatches: cityOpts.length })
+      setFilteredCities(cityOpts)
+    } else {
+      setFilteredCities([])
+    }
+  } catch (e) {
+    console.warn('handleRegionChange fallback', e)
+    const opts = provinces.filter((p: any) => p.parent === code || String(p.code || '').startsWith(String(code).slice(0,2)))
+    setFilteredProvinces(opts)
+  }
   }
 
   const handleProvinceChange = (code: string) => {
     setProvince(code)
-    const matchedCities = cities.filter((c: any) => c.province === code)
-    setFilteredCities(matchedCities)
+    setFilteredCities([])
     setFilteredBarangays([])
     setCity('')
     setBarangay('')
+    if (!code) return
+  try {
+    const prefix = String(code).slice(0,4)
+    console.debug('cities sample', cities.slice(0,6).map(c=>({code:c.code,name:c.name,parent:c.parent})))
+    const opts = cities.filter((c: any) => String(c.code || '').startsWith(prefix))
+    console.debug('handleProvinceChange', { province: code, prefix, cities: cities.length, matches: opts.length })
+    setFilteredCities(opts)
+  } catch (e) {
+    console.warn('handleProvinceChange fallback', e)
+    const opts = cities.filter((c: any) => c.parent === code || String(c.code || '').startsWith(String(code).slice(0,4)))
+    setFilteredCities(opts)
+  }
   }
 
   const handleCityChange = (code: string) => {
     setCity(code)
-    const matchedBarangays = barangays.filter((b: any) => b.city === code)
-    setFilteredBarangays(matchedBarangays)
+    setFilteredBarangays([])
     setBarangay('')
+    if (!code) return
+  try {
+    const prefix = String(code).slice(0,7)
+    console.debug('barangays sample', barangays.slice(0,6).map(b=>({code:b.code,name:b.name,parent:b.parent})))
+    const opts = barangays.filter((b: any) => String(b.code || '').startsWith(prefix))
+    console.debug('handleCityChange', { city: code, prefix, barangays: barangays.length, matches: opts.length })
+    setFilteredBarangays(opts)
+  } catch (e) {
+    console.warn('handleCityChange fallback', e)
+    const opts = barangays.filter((b: any) => b.parent === code || String(b.code || '').startsWith(String(code).slice(0,7)))
+    setFilteredBarangays(opts)
+  }
   }
 
   const handleSubmit = async () => {
@@ -87,11 +177,11 @@ export default function AddBarangayForm({ incident, onSaved, onCancel }: Props) 
     }
     setLoading(true)
     try {
-      // Get names for the selected location codes
-      const regionName = regions.find((r: any) => r.code === region)?.name || region || ''
-      const provinceName = provinces.find((p: any) => p.code === province)?.name || province || ''
-      const cityName = cities.find((c: any) => c.code === city)?.name || city || ''
-      const barangayName = barangays.find((b: any) => b.code === barangay)?.name || barangay || ''
+    // Get names for the selected location codes (lookup from full arrays)
+  const regionName = regions.find((r: any) => r.code === region)?.name || region || ''
+  const provinceName = provinces.find((p: any) => p.code === province)?.name || province || ''
+  const cityName = cities.find((c: any) => c.code === city)?.name || city || ''
+  const barangayName = barangays.find((b: any) => b.code === barangay)?.name || barangay || ''
 
       const newDetail: any = {
         id: undefined,
@@ -188,9 +278,12 @@ export default function AddBarangayForm({ incident, onSaved, onCancel }: Props) 
               className="w-full border rounded-md px-3 py-2 text-sm" 
               value={city} 
               onChange={(e) => handleCityChange(e.target.value)} 
-              disabled={!province}
+              disabled={!(filteredCities.length > 0 || filteredProvinces.length === 0)}
             >
               <option value="">Select City/Municipality</option>
+              {filteredCities.length === 0 && filteredProvinces.length === 0 && (
+                <option value="" disabled>Region has no provinces — showing region cities</option>
+              )}
               {filteredCities.map((c) => (
                 <option key={c.code} value={c.code}>{c.name}</option>
               ))}

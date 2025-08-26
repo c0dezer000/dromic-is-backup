@@ -90,27 +90,59 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         setDisasterOptions(options);
         setFilteredOptions(options);
 
-        // Regions
-        const regionRes = await fetch('/data/psgc_regions_1q23.json');
-        const regionData = await regionRes.json();
-        setRegions(regionData);
+        // Load PSGC datasets from the public/psgc folder and normalize to { code, name, parent }
+        const base = '/psgc'
+        const read = (url: string) => fetch(url).then(r => r.json()).catch(() => [])
 
-        // Provinces
-        const provinceRes = await fetch('/data/psgc_provinces_1q23.json');
-        const provinceData = await provinceRes.json();
-        setProvinces(provinceData);
+        const normalize = (items: any[], codeKeys: string[], nameKeys: string[], parentKeys: string[] = []) => {
+          return (items || []).map((it: any) => {
+            const find = (cands: string[]) => {
+              for (const k of cands) if (it[k] !== undefined) return it[k]
+              return undefined
+            }
+            const code = find(codeKeys) ?? find(['code', 'psgc_id', 'psgc']) ?? undefined
+            const name = find(nameKeys) ?? find(['name']) ?? undefined
+            let parent = ''
+            if (parentKeys.length) {
+              parent = (find(parentKeys) ?? '')
+            } else if (code) {
+              const lvl = (it.geographic_level || it.geographicLevel || '').toString().toLowerCase()
+              const c = String(code)
+              if (lvl.startsWith('reg')) {
+                parent = ''
+              } else if (lvl.startsWith('prov')) {
+                parent = c.slice(0,2) + '00000000'
+              } else if (lvl.startsWith('city') || lvl.startsWith('mun') || lvl.startsWith('m')) {
+                parent = c.slice(0,4) + '000000'
+              } else if (lvl.startsWith('bgy') || lvl.startsWith('barangay')) {
+                parent = c.slice(0,7) + '000'
+              }
+            }
+            const cleanCode = code ? String(code).trim() : ''
+            const cleanName = name ? String(name).trim() : ''
+            return { code: cleanCode, name: cleanName, parent: parent ? String(parent).trim() : '' }
+          }).filter((x: any) => x.code && x.name)
+        }
 
-        // Cities
-        const cityRes = await fetch('/data/psgc_cities_1q23.json');
-        const cityData = await cityRes.json();
-        setCities(cityData);
+        const [regionDataRaw, provinceDataRaw, cityDataRaw, barangayDataRaw] = await Promise.all([
+          read(`${base}/region.json`),
+          read(`${base}/province.json`),
+          // prefer psgc_city_1q23.json but fallback to municipal-city.json
+          read(`${base}/psgc_city_1q23.json`).then(d => d.length ? d : read(`${base}/municipal-city.json`)).catch(() => []),
+          read(`${base}/psgc_barangays_1q23.json`)
+        ])
 
-        // Barangays
-        const barangayRes = await fetch('/data/psgc_barangays_1q23.json');
-        const barangayData = await barangayRes.json();
-        setBarangays(barangayData);
+        const regs = normalize(regionDataRaw, ['region_code', 'regioncode', 'code'], ['region_name', 'name', 'region']).sort((a:any,b:any)=>a.name.localeCompare(b.name))
+        const provs = normalize(provinceDataRaw, ['province_code', 'provincecode', 'code'], ['province_name', 'name', 'province'])
+        const cits = normalize(cityDataRaw, ['city_code', 'citycode', 'code'], ['city_name', 'name', 'city_municipality', 'city'])
+        const brgys = normalize(barangayDataRaw, ['barangay_code', 'brgy_code', 'code'], ['barangay_name', 'name', 'brgy_name', 'barangay'])
 
-        return { regions: regionData, provinces: provinceData, cities: cityData, barangays: barangayData };
+        setRegions(regs)
+        setProvinces(provs)
+        setCities(cits)
+        setBarangays(brgys)
+
+        return { regions: regs, provinces: provs, cities: cits, barangays: brgys }
       } catch (err) {
         setDisasterOptions([]);
         setFilteredOptions([]);
@@ -287,13 +319,13 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
           // No PSGC candidate found; try to match by normalized name in the full city dataset
           const normalize = (s: any) => (s === undefined || s === null) ? '' : String(s).toLowerCase().replace(/\b(city of|municipality of|city|municipality)\b/g, '').replace(/[^a-z0-9]/g, '').trim();
           const profileCityNorm = normalize(profile.city);
-          const foundByName = (cData || []).find((c: any) => normalize(c.name) === profileCityNorm || normalize(c.city_name) === profileCityNorm || String(c.code) === String(profile.city) || String(c.city_id) === String(profile.city));
+          const foundByName = (cData || []).find((c: any) => normalize(c.name) === profileCityNorm || normalize(c.city_name) === profileCityNorm || String(c.code) === String(profile.city));
           if (foundByName) {
-            finalCityCode = foundByName.code ?? String(foundByName.city_id ?? foundByName.code);
+            finalCityCode = foundByName.code || String(foundByName.code || '');
           } else {
             // As a last resort add a temporary option using the raw profile.city string as the code so Select can display it
             const tempCode = String(profile.city);
-            const tempCity = { code: tempCode, name: profile.city, province: provinceCode || '' };
+            const tempCity = { code: tempCode, name: profile.city, parent: provinceCode || '' };
             setCities(prev => [tempCity, ...(prev || [])]);
             if (provinceCode) setFilteredCities(prev => [tempCity, ...(prev || [])]);
             finalCityCode = tempCode;
@@ -650,9 +682,40 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
           {/* Per-barangay detail blocks (each contains location + impact + summary) */}
           <div className="space-y-4">
             {details.map((d, idx) => {
-              const filteredProvs = provinces.filter(p => p.region === d.region);
-              const filteredCits = cities.filter(c => c.province === d.province);
-              const filteredBrgys = barangays.filter(b => b.city === d.city_municipality);
+              // provinces/cities/barangays now use normalized { code, name, parent }
+              const regionCode = d.region || ''
+              const provinceCode = d.province || ''
+              const cityCode = d.city_municipality || ''
+
+              // provinces that belong to the selected region (matching parent) or by prefix
+              const filteredProvs = provinces.filter((p: any) => {
+                if (!regionCode) return false
+                try {
+                  return String(p.parent) === String(regionCode) || String(p.code || '').startsWith(String(regionCode).slice(0,2))
+                } catch (e) { return false }
+              })
+
+              // Determine if this region has no provinces (eg NCR) so city select should be enabled
+              const regionHasProvinces = provinces.some((p: any) => {
+                if (!regionCode) return false
+                return String(p.parent) === String(regionCode) || String(p.code || '').startsWith(String(regionCode).slice(0,2))
+              })
+
+              // cities that belong to the selected province (matching parent) or by prefix
+              const filteredCits = cities.filter((c: any) => {
+                if (!provinceCode) return false
+                try {
+                  return String(c.parent) === String(provinceCode) || String(c.code || '').startsWith(String(provinceCode).slice(0,4))
+                } catch (e) { return false }
+              })
+
+              // barangays that belong to the selected city (matching parent) or by prefix
+              const filteredBrgys = barangays.filter((b: any) => {
+                if (!cityCode) return false
+                try {
+                  return String(b.parent) === String(cityCode) || String(b.code || '').startsWith(String(cityCode).slice(0,7))
+                } catch (e) { return false }
+              })
               return (
                 <div key={idx} className="p-4 border rounded space-y-4">
                   <div className="flex items-center justify-between">
@@ -680,7 +743,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
                     </div>
                     <div className="space-y-2">
                       <Label>Province *</Label>
-                      <Select value={d.province} onValueChange={(v) => handleDetailProvinceChange(idx, v)} disabled={!d.region}>
+                      <Select value={d.province} onValueChange={(v) => handleDetailProvinceChange(idx, v)} disabled={!d.region || !provinces.length}>
                         <SelectTrigger>
                           <SelectValue placeholder="Select province" />
                         </SelectTrigger>
@@ -696,7 +759,8 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>City/Municipality *</Label>
-                      <Select value={d.city_municipality} onValueChange={(v) => handleDetailCityChange(idx, v)} disabled={!d.province}>
+                      {/* City select is enabled when a province is selected OR when the region has no provinces */}
+                      <Select value={d.city_municipality} onValueChange={(v) => handleDetailCityChange(idx, v)} disabled={!(d.province || (!regionHasProvinces && d.region))}>
                         <SelectTrigger>
                           <SelectValue placeholder="Select city/municipality" />
                         </SelectTrigger>
@@ -708,7 +772,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
                               const inList = filteredCits.some((c: any) => String(c.code) === String(currentVal));
                               if (currentVal && !inList) {
                                 // find a label from the full cities list or fallback to profile value or the raw code
-                                const labelFromAll = (cities || []).find((c: any) => String(c.code) === String(currentVal) || String(c.city_id) === String(currentVal))?.name;
+                                const labelFromAll = (cities || []).find((c: any) => String(c.code) === String(currentVal))?.name;
                                 const label = labelFromAll || profileState?.city || String(currentVal);
                                 return [
                                   <SelectItem key={`tmp-${currentVal}`} value={currentVal}>{label}</SelectItem>,

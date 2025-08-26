@@ -3,26 +3,28 @@ import { db } from '@/lib/db'
 
 export async function GET(request: NextRequest) {
   try {
-    // Fetch only LGU, FO, and CO user levels
-    const userLevels = await db.user_level.findMany({
-      where: {
-        status: {
-          in: ['Active', 'active'] // Handle both cases from your sample data
-        },
-        position: {
-          in: ['Local Government Unit', 'Field Office', 'Central Office']
-        }
-      },
+    // By default return all user levels. Optionally filter to active only via ?active=true
+    const url = new URL(request.url)
+    const activeOnly = url.searchParams.get('active') === 'true'
+
+    const queryOptions: any = {
       select: {
         id: true,
         position: true,
         abbreviation: true,
-        userLevel: true
+        userLevel: true,
+        status: true
       },
       orderBy: {
         userLevel: 'asc'
       }
-    })
+    }
+
+    if (activeOnly) {
+      queryOptions.where = { status: { in: ['Active', 'active'] } }
+    }
+
+    const userLevels = await db.user_level.findMany(queryOptions)
 
     return Response.json(userLevels)
   } catch (error) {

@@ -22,7 +22,8 @@ interface UserLevel {
   id: string
   position: string
   abbreviation: string
-  userLevel: string
+  // userLevel in the DB is numeric; keep it optional and typed safely
+  userLevel?: number | string
 }
 
 export function RegisterForm() {
@@ -64,6 +65,192 @@ export function RegisterForm() {
     reValidateMode: 'onSubmit'
   })
 
+  // Location data for chained selects (PSGC)
+  const [regions, setRegions] = useState<any[]>([])
+  const [provinces, setProvinces] = useState<any[]>([])
+  const [cities, setCities] = useState<any[]>([])
+  const [filteredProvinces, setFilteredProvinces] = useState<any[]>([])
+  const [filteredCities, setFilteredCities] = useState<any[]>([])
+  const [locationsLoading, setLocationsLoading] = useState(true)
+  
+  // Load PSGC data using fetch (same approach as AddBarangayForm)
+  useEffect(() => {
+  const base = '/psgc'
+  // Try multiple URL variants to avoid dev-server path issues (origin-prefixed, absolute, relative)
+    const read = async (path: string) => {
+      const candidates = []
+      try {
+        if (typeof window !== 'undefined' && window.location && window.location.origin) {
+          candidates.push(`${window.location.origin}${path.startsWith('/') ? path : '/' + path}`)
+        }
+      } catch (_) {}
+      candidates.push(path.startsWith('/') ? path : '/' + path)
+      candidates.push(path.replace(/^\//, ''))
+
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url)
+          if (!res.ok) {
+            console.debug('PSGC fetch not OK', { url, status: res.status })
+            continue
+          }
+          const json = await res.json().catch(() => null)
+          if (Array.isArray(json) && json.length > 0) {
+            console.debug('PSGC read success', { url, length: json.length })
+            return json
+          }
+          // If the file exists but is empty array, continue to try next
+        } catch (e) {
+          console.debug('PSGC fetch failed for', url, e)
+          continue
+        }
+      }
+      console.warn('PSGC read: no data found for', path, 'tried', candidates)
+      return []
+    }
+
+    const normalize = (items: any[], codeKeys: string[], nameKeys: string[], parentKeys: string[] = []) => {
+      return (items || []).map((it: any) => {
+        const find = (cands: string[]) => {
+          for (const k of cands) if (it[k] !== undefined) return it[k]
+          return undefined
+        }
+        const code = find(codeKeys) ?? find(['code', 'psgc_id', 'psgc']) ?? undefined
+        const name = find(nameKeys) ?? find(['name']) ?? undefined
+        let parent = ''
+        if (parentKeys.length) {
+          parent = (find(parentKeys) ?? '')
+        } else if (code) {
+          const lvl = (it.geographic_level || it.geographicLevel || '').toString().toLowerCase()
+          const c = String(code)
+          if (lvl.startsWith('reg')) {
+            parent = ''
+          } else if (lvl.startsWith('prov')) {
+            parent = c.slice(0,2) + '00000000'
+          } else if (lvl.startsWith('city') || lvl.startsWith('mun') || lvl.startsWith('m')) {
+            parent = c.slice(0,4) + '000000'
+          } else if (lvl.startsWith('bgy') || lvl.startsWith('barangay')) {
+            parent = c.slice(0,7) + '000'
+          }
+        }
+        const cleanCode = code ? String(code).trim() : ''
+        const cleanName = name ? String(name).trim() : ''
+        return { code: cleanCode, name: cleanName, parent: parent ? String(parent).trim() : '' }
+      }).filter((x: any) => x.code && x.name)
+    }
+
+    Promise.all([
+      // read directly from the public/psgc JSON files (client-side)
+      read(`${base}/region.json`),
+      read(`${base}/province.json`),
+      // prefer psgc_city_1q23 but fallback to municipal-city
+      read(`${base}/psgc_city_1q23.json`).then(d => (Array.isArray(d) && d.length) ? d : read(`${base}/municipal-city.json`)).catch(() => [])
+    ])
+      .then(([regionData, provinceData, cityData]) => {
+        try {
+          const regs = normalize(regionData, ['region_code', 'regioncode', 'psgc_id', 'code'], ['region_name', 'name', 'region']).sort((a: any,b: any) => a.name.localeCompare(b.name))
+          const provs = normalize(provinceData, ['province_code', 'provincecode', 'psgc_id', 'code'], ['province_name', 'name', 'province'])
+          const cits = normalize(cityData, ['city_code', 'citycode', 'psgc_id', 'code'], ['city_name', 'name', 'city_municipality', 'city'])
+          setRegions(regs)
+          setProvinces(provs)
+          setCities(cits)
+          console.info('PSGC loaded (register):', { regions: regs.length, provinces: provs.length, cities: cits.length })
+          // show small samples for debugging
+          console.debug('PSGC sample (regions)', regs.slice(0,6))
+          console.debug('PSGC sample (provinces)', provs.slice(0,6))
+          console.debug('PSGC sample (cities)', cits.slice(0,6))
+
+          // Pre-filter if form has preset values
+          const initialRegion = form.getValues().region
+          const initialProvince = form.getValues().province
+          if (initialRegion) {
+            const prefix = String(initialRegion).slice(0,2)
+            const opts = provs.filter((p: any) => String(p.code || '').startsWith(prefix))
+            setFilteredProvinces(opts)
+            if ((opts || []).length === 0) {
+              const cityOpts = cits.filter((c: any) => String(c.code || '').startsWith(prefix))
+              setFilteredCities(cityOpts)
+            }
+          }
+          if (initialProvince) {
+            const prefix = String(initialProvince).slice(0,4)
+            const opts = cits.filter((c: any) => String(c.code || '').startsWith(prefix))
+            setFilteredCities(opts)
+          }
+        } catch (e) {
+          console.error('PSGC normalize failed', e)
+        }
+      })
+      .catch(e => {
+        console.error('Failed to load PSGC data', e)
+      })
+    .finally(async () => {
+      // last-resort: if regions ended up empty, try the public/psgc file explicitly
+      try {
+        if (!regions || regions.length === 0) {
+          const fallback = await read(`${base}/region.json`)
+          if (Array.isArray(fallback) && fallback.length) {
+            const regs = normalize(fallback, ['region_code', 'regioncode', 'psgc_id', 'code'], ['region_name', 'name', 'region']).sort((a: any,b: any) => a.name.localeCompare(b.name))
+            setRegions(regs)
+            console.info('PSGC fallback loaded regions from /psgc/region.json', regs.length)
+          }
+        }
+      } catch (e) {
+        console.debug('PSGC fallback failed', e)
+      }
+      setLocationsLoading(false)
+    })
+  }, [])
+
+  const handleRegionChange = (code: string) => {
+    // clear dependent form fields
+    form.setValue('province', '')
+    form.setValue('city', '')
+    setFilteredProvinces([])
+    setFilteredCities([])
+    if (!code) return
+    
+    // Filter client-side by constructing expected region parent code and matching
+    try {
+      const prefix = String(code).slice(0,2)
+      console.debug('provinces sample', provinces.slice(0,6).map(p=>({code:p.code,name:p.name,parent:p.parent})))
+      const opts = provinces.filter((p: any) => String(p.code || '').startsWith(prefix))
+      console.debug('handleRegionChange', { region: code, prefix, provinces: provinces.length, matches: opts.length })
+      setFilteredProvinces(opts)
+      if ((opts || []).length === 0) {
+        // Region has no provinces (e.g., NCR) — load cities directly under region
+        const cityOpts = cities.filter((c: any) => String(c.code || '').startsWith(prefix))
+        console.debug('region has no provinces, loading region-level cities', { region: code, prefix, cityMatches: cityOpts.length })
+        setFilteredCities(cityOpts)
+      } else {
+        setFilteredCities([])
+      }
+    } catch (e) {
+      console.warn('handleRegionChange fallback', e)
+      const opts = provinces.filter((p: any) => p.parent === code || String(p.code || '').startsWith(String(code).slice(0,2)))
+      setFilteredProvinces(opts)
+    }
+  }
+
+  const handleProvinceChange = (code: string) => {
+    // clear dependent city field
+    form.setValue('city', '')
+    setFilteredCities([])
+    if (!code) return
+    
+    try {
+      const prefix = String(code).slice(0,4)
+      console.debug('cities sample', cities.slice(0,6).map(c=>({code:c.code,name:c.name,parent:c.parent})))
+      const opts = cities.filter((c: any) => String(c.code || '').startsWith(prefix))
+      console.debug('handleProvinceChange', { province: code, prefix, cities: cities.length, matches: opts.length })
+      setFilteredCities(opts)
+    } catch (e) {
+      console.warn('handleProvinceChange fallback', e)
+      const opts = cities.filter((c: any) => c.parent === code || String(c.code || '').startsWith(String(code).slice(0,4)))
+      setFilteredCities(opts)
+    }
+  }
+
   // Fetch user levels on component mount
   useEffect(() => {
     const fetchUserLevels = async () => {
@@ -94,8 +281,19 @@ export function RegisterForm() {
       schemaToValidate = step2Schema
       fieldsToValidate = ['firstName', 'lastName', 'dateOfBirth', 'phoneNumber', 'address']
     } else if (currentStep === 3) {
-      schemaToValidate = step3Schema
-      fieldsToValidate = ['region', 'province', 'city', 'position', 'jobTitle', 'division', 'qrtOptIn']
+      // For regions that have no provinces (e.g., NCR), the province field should not be required.
+      // Decide at runtime whether province is required by checking filteredProvinces for the selected region.
+      const selectedRegion = form.getValues().region
+      const provinceRequired = Boolean(selectedRegion) ? (filteredProvinces.length > 0) : true
+
+      if (provinceRequired) {
+        schemaToValidate = step3Schema
+        fieldsToValidate = ['region', 'province', 'city', 'position', 'jobTitle', 'division', 'qrtOptIn']
+      } else {
+        // Omit province from validation when there are no provinces for the selected region.
+        schemaToValidate = step3Schema.omit({ province: true })
+        fieldsToValidate = ['region', 'city', 'position', 'jobTitle', 'division', 'qrtOptIn']
+      }
     }
 
     const formData = form.getValues()
@@ -183,120 +381,72 @@ export function RegisterForm() {
       setCurrentStep(prev => prev + 1)
       form.reset(newStepData) // Reset the form with the new step data
     } else {
+      // Extract zod-like issues and show a concise toast
       const safeError = (result as any).error
-      // ZodError uses `.issues` rather than `.errors`; fallback for compatibility
       const issues = Array.isArray(safeError?.issues) ? safeError.issues : (Array.isArray(safeError?.errors) ? safeError.errors : [])
-
-      const errorMessages = issues.map((err: any) => {
-        let message = err.message
-        if (err.path?.[0] === 'termsAccepted' && message === 'Required') {
+      const messages = issues.map((err: any) => {
+        let message = err?.message || 'Invalid input'
+        if (err?.path?.[0] === 'termsAccepted' && message === 'Required') {
           message = 'You must accept the terms and conditions'
         }
         return message
       })
 
-      // If for some reason we couldn\'t extract detailed messages, fall back to a generic one
-      if (errorMessages.length === 0) {
-        errorMessages.push('Validation failed. Please review your input.')
-      }
-      
-      toast.error(
-        errorMessages.length === 1 
-          ? errorMessages[0] 
-          : `${errorMessages.length} validation error${errorMessages.length > 1 ? 's' : ''} found`,
-        {
-          description: errorMessages.join('\n'),
-          duration: 5000,
-          position: 'top-right',
-          style: {
-            maxWidth: '400px',
-            whiteSpace: 'pre-line'
-          }
-        }
-      )
+      const toastText = messages.length === 0 ? 'Validation failed. Please review your input.' : (messages.length === 1 ? messages[0] : `${messages.length} validation errors found`)
+      toast.error(toastText, {
+        description: messages.join('\n'),
+        duration: 5000,
+        position: 'top-right',
+        style: { maxWidth: '400px', whiteSpace: 'pre-line' }
+      })
+      return
     }
+
   }
 
-  const prevStep = () => {
-    const currentData = form.getValues()
-    setStepData(prev => ({ ...prev, ...currentData }))
-    setCurrentStep(prev => prev - 1)
-    form.reset({ ...stepData, ...currentData })
+  // Navigate to previous step
+  function prevStep() {
+    setCurrentStep(s => Math.max(1, s - 1))
+    const current = form.getValues()
+    setStepData(prev => ({ ...prev, ...current }))
   }
 
-  async function onSubmit(data: RegisterInput) {
+  // Final form submission handler
+  async function onSubmit(values: RegisterInput) {
+    if (isLoading) return
     setIsLoading(true)
     setError(null)
-
     try {
-      const finalData = { ...stepData, ...data }
       const response = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(finalData),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
       })
-
-      const result = await response.json()
-
+      const json = await response.json().catch(() => ({}))
       if (!response.ok) {
-        setError(result.error || 'Registration failed')
-        toast.error(result.error || 'Registration failed')
-      } else {
-        setSuccess(true)
-        toast.success('Account created successfully! Welcome to DROMIC-IS.')
-        setTimeout(() => {
-          router.push('/login')
-        }, 2000)
+        const err = json?.error || 'Registration failed'
+        toast.error(err)
+        setError(err)
+        return
       }
-    } catch (error) {
-      setError('An unexpected error occurred')
-      toast.error('An unexpected error occurred')
+      toast.success('Account created. Redirecting...')
+      setSuccess(true)
+      setTimeout(() => router.push('/login'), 800)
+    } catch (e) {
+      console.error('Registration error:', e)
+      toast.error('Unexpected error during registration')
+      setError('Unexpected error during registration')
     } finally {
       setIsLoading(false)
     }
   }
 
   function onSubmitInvalid(errors: any) {
-    const errorMessages: string[] = []
-    
-    // Get current step fields to validate
-    let currentStepFields: string[] = []
-    if (currentStep === 1) {
-      currentStepFields = ['username', 'email', 'password', 'confirmPassword', 'termsAccepted']
-    } else if (currentStep === 2) {
-      currentStepFields = ['firstName', 'lastName', 'dateOfBirth', 'phoneNumber', 'address']
-    } else if (currentStep === 3) {
-      currentStepFields = ['region', 'province', 'city', 'position', 'jobTitle', 'division', 'qrtOptIn']
-    }
-    
-    // Collect error messages only for current step fields
-    currentStepFields.forEach(field => {
-      if (errors[field]?.message) {
-        let message = errors[field].message
-        if (field === 'termsAccepted' && message === 'Required') {
-          message = 'You must accept the terms and conditions'
-        }
-        errorMessages.push(message)
-      }
-    })
-    
-    if (errorMessages.length > 0) {
-      // Display errors in a single toast
-      const errorText = errorMessages.length === 1 
-        ? errorMessages[0] 
-        : `${errorMessages.length} validation error${errorMessages.length > 1 ? 's' : ''} found`
-      
-      toast.error(errorText, {
-        description: errorMessages.join('\n'),
-        duration: 5000,
-        position: 'top-right',
-        style: {
-          maxWidth: '400px',
-          whiteSpace: 'pre-line'
-        }
-      })
+    const firstError = Object.values(errors)[0] as any
+    if (firstError?.message) {
+      toast.error(firstError.message)
+    } else {
+      toast.error('Please correct the highlighted fields and try again.')
     }
   }
 
@@ -329,10 +479,14 @@ export function RegisterForm() {
         <div className="flex items-center justify-center space-x-2 sm:space-x-3">
           {steps.map((step, index) => (
             <div key={step.number} className="flex items-center">
-              <div className={`
-                w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all duration-200
-                ${step.active ? 'bg-secondary-500 text-white shadow-md' : 'bg-neutral-200 text-neutral-400 border border-neutral-300'}
-              `}>
+              {/* non-clickable step indicator - visual only */}
+              <div
+                className={`
+                  w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all duration-200
+                  ${step.active ? 'bg-secondary-500 text-white shadow-md' : 'bg-neutral-200 text-neutral-400 border border-neutral-300'}
+                `}
+                aria-hidden={true}
+              >
                 {step.number}
               </div>
               {index < steps.length - 1 && (
@@ -734,7 +888,8 @@ export function RegisterForm() {
               {/* Step 3: Location & Work Information */}
             {currentStep === 3 && (
               <div className="space-y-2">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                  <div className="grid grid-cols-1 gap-4">
                     <FormField
                       control={form.control}
                       name="region"
@@ -743,46 +898,87 @@ export function RegisterForm() {
                           <FormControl>
                             <div className="relative">
                               <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-500 h-5 w-5" />
-                              <Input 
-                                placeholder="Region *"
-                                className="pl-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
-                                {...field} 
-                              />
+                              <Select value={field.value} onValueChange={(v) => { field.onChange(v); handleRegionChange(v); }}>
+                                <SelectTrigger className="pl-10 h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900">
+                                  <SelectValue placeholder="Select Region *" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {locationsLoading ? (
+                                    <SelectItem value="__placeholder_loading_region" disabled>Loading regions...</SelectItem>
+                                  ) : regions.length === 0 ? (
+                                    <SelectItem value="__placeholder_no_regions" disabled>No regions found</SelectItem>
+                                  ) : (
+                                    regions.map((r) => (
+                                      <SelectItem key={r.code} value={r.code}>{r.name}</SelectItem>
+                                    ))
+                                  )}
+                                </SelectContent>
+                              </Select>
                             </div>
                           </FormControl>
                         </FormItem>
                       )}
                     />
-                    
+
                     <FormField
                       control={form.control}
                       name="province"
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input 
-                              placeholder="Province *"
-                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
-                              {...field} 
-                            />
+                            <Select value={field.value} onValueChange={(v) => { field.onChange(v); handleProvinceChange(v); }}>
+                              <SelectTrigger className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900">
+                                <SelectValue placeholder="Select Province *" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {locationsLoading ? (
+                                  <SelectItem value="__placeholder_loading_province" disabled>Loading provinces...</SelectItem>
+                                ) : form.getValues().region ? (
+                                  filteredProvinces.length === 0 ? (
+                                    <SelectItem value="__placeholder_no_province" disabled>No provinces for selected region</SelectItem>
+                                  ) : (
+                                    filteredProvinces.map((p) => (
+                                      <SelectItem key={p.code} value={p.code}>{p.name}</SelectItem>
+                                    ))
+                                  )
+                                ) : provinces.length === 0 ? (
+                                  <SelectItem value="__placeholder_no_province" disabled>No provinces found</SelectItem>
+                                ) : (
+                                  provinces.map((p) => (
+                                    <SelectItem key={p.code} value={p.code}>{p.name}</SelectItem>
+                                  ))
+                                )}
+                              </SelectContent>
+                            </Select>
                           </FormControl>
                         </FormItem>
                       )}
                     />
                   </div>
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4">
                     <FormField
                       control={form.control}
                       name="city"
                       render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Input 
-                              placeholder="City/Municipality *"
-                              className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900 placeholder:text-neutral-500"
-                              {...field} 
-                            />
+                            <Select value={field.value} onValueChange={(v) => field.onChange(v)}>
+                              <SelectTrigger className="h-12 border-neutral-300 focus:border-dromic-blue-500 focus:ring-2 focus:ring-dromic-blue-500/20 text-neutral-900">
+                                <SelectValue placeholder="Select City/Municipality *" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {locationsLoading ? (
+                                  <SelectItem value="__placeholder_loading_city" disabled>Loading cities...</SelectItem>
+                                ) : ((filteredCities.length ? filteredCities : cities).length === 0 ? (
+                                  <SelectItem value="__placeholder_select_parent" disabled>Select province/region first</SelectItem>
+                                ) : (
+                                  (filteredCities.length ? filteredCities : cities).map((c) => (
+                                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                                  ))
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </FormControl>
                         </FormItem>
                       )}
@@ -801,13 +997,17 @@ export function RegisterForm() {
                                   <SelectValue placeholder="Select your position *" />
                                 </SelectTrigger>
                                 <SelectContent className="w-full">
-                                  {userLevels.map((level) => (
-                                    <SelectItem key={level.id} value={level.id} className="truncate max-w-full">
-                                      <span className="truncate block">
-                                        {level.position.length > 25 ? `${level.position.substring(0, 25)}...` : level.position} ({level.abbreviation})
-                                      </span>
-                                    </SelectItem>
-                                  ))}
+                                  {userLevels.length === 0 ? (
+                                    <SelectItem value="__placeholder_no_positions" disabled>No positions found</SelectItem>
+                                  ) : (
+                                    userLevels.map((level) => (
+                                      <SelectItem key={level.id} value={level.id} className="truncate max-w-full">
+                                        <span className="truncate block">
+                                          {level.position.length > 25 ? `${level.position.substring(0, 25)}...` : level.position} ({level.abbreviation})
+                                        </span>
+                                      </SelectItem>
+                                    ))
+                                  )}
                                 </SelectContent>
                               </Select>
                             </div>

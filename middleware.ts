@@ -62,8 +62,9 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
-     * - public folder
+  * - public folder (psgc and data JSON assets)
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // Exclude static asset folders and JSON files (psgc/data) so client-side fetches to /psgc/*.json and /data/*.json are not intercepted by middleware
+    '/((?!_next/static|_next/image|favicon.ico|psgc|data|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json)$).*)',
   ],
 }

@@ -211,14 +211,7 @@ export default function IncidentDashboard() {
                   className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-700 focus:outline-none focus:ring-2 focus:ring-dromic-blue-500"
                 />
               </div>
-              {process.env.NODE_ENV === 'development' && (
-                <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                  <h3 className="font-semibold text-yellow-800">Debug Info:</h3>
-                  <p className="text-sm text-yellow-700">
-                    Frontend incidents count: {incidents.length} | Database total count: {stats.totalReports}
-                  </p>
-                </div>
-              )}
+              {/* debug panel removed */}
               <IncidentDataTable incidents={incidents} onRefresh={refreshIncidents} />
             </TabsContent>
 
