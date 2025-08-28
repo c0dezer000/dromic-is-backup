@@ -261,7 +261,7 @@ export default function IncidentDashboard() {
                   </Button>
                 )}
               </div>
-              {incidentId ? <ReportsAnalyticsPanel incidentId={incidentId} /> : (
+              {incidentId ? <ReportsAnalyticsPanel incidentId={incidentId} isLGU={true} /> : (
                 <div className="text-center py-12">
                   <p className="text-gray-500">Select an incident from the "My Reports" tab to view detailed analytics.</p>
                   <Button variant="outline" onClick={() => setActiveTab('my-reports')} className="mt-4">Go to My Reports</Button>

@@ -91,8 +91,8 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         setFilteredOptions(options);
 
         // Load PSGC datasets from the public/psgc folder and normalize to { code, name, parent }
-        const base = '/psgc'
-        const read = (url: string) => fetch(url).then(r => r.json()).catch(() => [])
+  const base = '/data'
+  const read = (url: string) => fetch(url).then(r => r.json()).catch(() => [])
 
         const normalize = (items: any[], codeKeys: string[], nameKeys: string[], parentKeys: string[] = []) => {
           return (items || []).map((it: any) => {
@@ -125,22 +125,52 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         }
 
         const [regionDataRaw, provinceDataRaw, cityDataRaw, barangayDataRaw] = await Promise.all([
-          read(`${base}/region.json`),
-          read(`${base}/province.json`),
-          // prefer psgc_city_1q23.json but fallback to municipal-city.json
-          read(`${base}/psgc_city_1q23.json`).then(d => d.length ? d : read(`${base}/municipal-city.json`)).catch(() => []),
+          read(`${base}/psgc_regions_1q23.json`),
+          read(`${base}/psgc_provinces_1q23.json`),
+          // prefer psgc_cities_1q23.json (plural) and fallback to municipal-city.json in /psgc if needed
+          read(`${base}/psgc_cities_1q23.json`).then(d => d.length ? d : read(`/psgc/municipal-city.json`)).catch(() => []),
           read(`${base}/psgc_barangays_1q23.json`)
         ])
 
         const regs = normalize(regionDataRaw, ['region_code', 'regioncode', 'code'], ['region_name', 'name', 'region']).sort((a:any,b:any)=>a.name.localeCompare(b.name))
         const provs = normalize(provinceDataRaw, ['province_code', 'provincecode', 'code'], ['province_name', 'name', 'province'])
-        const cits = normalize(cityDataRaw, ['city_code', 'citycode', 'code'], ['city_name', 'name', 'city_municipality', 'city'])
-        const brgys = normalize(barangayDataRaw, ['barangay_code', 'brgy_code', 'code'], ['barangay_name', 'name', 'brgy_name', 'barangay'])
+        let cits = normalize(cityDataRaw, ['city_code', 'citycode', 'code'], ['city_name', 'name', 'city_municipality', 'city'])
+        let brgys = normalize(barangayDataRaw, ['barangay_code', 'brgy_code', 'code'], ['barangay_name', 'name', 'brgy_name', 'barangay'])
 
-        setRegions(regs)
-        setProvinces(provs)
-        setCities(cits)
-        setBarangays(brgys)
+        const stripDigits = (s: any) => String(s || '').replace(/\D/g, '').replace(/0+$/g, '')
+        if (provs && provs.length && cits && cits.length) {
+          const provStrips = provs.map(p => ({ item: p, key: stripDigits(p.code) }))
+          cits = cits.map((city: any) => {
+            try {
+              const cityKey = stripDigits(city.code)
+              const matches = provStrips.filter(ps => cityKey && ps.key && cityKey.startsWith(ps.key))
+              if (matches.length) {
+                matches.sort((a,b) => b.key.length - a.key.length)
+                return { ...city, parent: matches[0].item.code }
+              }
+            } catch (e) {}
+            try { return { ...city, parent: String(city.code).slice(0,4) + '000000' } } catch(e) { return city }
+          })
+        }
+        if (cits && cits.length && brgys && brgys.length) {
+          const cityStrips = cits.map(c => ({ item: c, key: stripDigits(c.code) }))
+          brgys = brgys.map((b: any) => {
+            try {
+              const bKey = stripDigits(b.code)
+              const matches = cityStrips.filter(cs => bKey && cs.key && bKey.startsWith(cs.key))
+              if (matches.length) {
+                matches.sort((a,b) => b.key.length - a.key.length)
+                return { ...b, parent: matches[0].item.code }
+              }
+            } catch (e) {}
+            try { return { ...b, parent: String(b.code).slice(0,7) + '000' } } catch(e) { return b }
+          })
+        }
+
+  setRegions(regs)
+  setProvinces(provs)
+  setCities(cits)
+  setBarangays(brgys)
 
         return { regions: regs, provinces: provs, cities: cits, barangays: brgys }
       } catch (err) {
@@ -433,10 +463,13 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
 
   const handleSubmit = async (e: React.FormEvent, status: "Draft" | "For Validation") => {
     e.preventDefault();
-    // Client-side validation: date_of_occurrence must not be in the future
-    if (formData.date_of_occurrence && formData.date_of_occurrence > today) {
-      alert('Date of occurrence cannot be in the future.');
-      return;
+    // Client-side validation: each detail's date_of_occurrence must not be in the future
+    for (let i = 0; i < details.length; i++) {
+      const d = details[i];
+      if (d.date_of_occurrence && d.date_of_occurrence > today) {
+        alert(`Date of occurrence for barangay ${i + 1} cannot be in the future.`);
+        return;
+      }
     }
     
     try {
@@ -666,18 +699,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             </div>
           </div>
 
-          {/* Date of Occurrence Field (moved below Category/Subcategory) */}
-          <div className="space-y-2">
-            <Label htmlFor="date_of_occurrence">Date of Occurrence *</Label>
-            <Input
-              id="date_of_occurrence"
-              type="date"
-              value={formData.date_of_occurrence}
-              onChange={(e) => setFormData({ ...formData, date_of_occurrence: e.target.value })}
-              required
-              max={today} // Prevent future dates
-            />
-          </div>
+          {/* Date of Occurrence has been moved into each Location & Impact (per-barangay) block below */}
 
           {/* Per-barangay detail blocks (each contains location + impact + summary) */}
           <div className="space-y-4">
@@ -818,24 +840,36 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
                     </div>
                   </div>
 
-                  <div>
-                    <h4 className="text-md font-medium">Damaged Houses Assessment</h4>
-                    <div className="grid grid-cols-2 gap-4 mt-2">
-                      <div className="space-y-2">
-                        <Label>Partially Damaged Houses</Label>
-                        <Input type="number" value={d.partially_damaged} onChange={(e) => handleDetailFieldChange(idx, 'partially_damaged', e.target.value)} placeholder="0" min={0} />
+                      <div>
+                        <h4 className="text-md font-medium">Damaged Houses Assessment</h4>
+                        <div className="grid grid-cols-2 gap-4 mt-2">
+                          <div className="space-y-2">
+                            <Label>Partially Damaged Houses</Label>
+                            <Input type="number" value={d.partially_damaged} onChange={(e) => handleDetailFieldChange(idx, 'partially_damaged', e.target.value)} placeholder="0" min={0} />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Totally Damaged Houses</Label>
+                            <Input type="number" value={d.totally_damaged} onChange={(e) => handleDetailFieldChange(idx, 'totally_damaged', e.target.value)} placeholder="0" min={0} />
+                          </div>
+                        </div>
                       </div>
-                      <div className="space-y-2">
-                        <Label>Totally Damaged Houses</Label>
-                        <Input type="number" value={d.totally_damaged} onChange={(e) => handleDetailFieldChange(idx, 'totally_damaged', e.target.value)} placeholder="0" min={0} />
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="space-y-2">
-                    <Label>Summary</Label>
-                    <Textarea value={d.summary} onChange={(e) => handleDetailFieldChange(idx, 'summary', e.target.value)} rows={3} placeholder="Provide specific details for this barangay..." />
-                  </div>
+                      <div className="space-y-2">
+                        <Label>Summary</Label>
+                        <Textarea value={d.summary} onChange={(e) => handleDetailFieldChange(idx, 'summary', e.target.value)} rows={3} placeholder="Provide specific details for this barangay..." />
+                      </div>
+
+                      {/* Per-barangay Date of Occurrence - allows exact date per affected barangay */}
+                      <div className="space-y-2">
+                        <Label>Date of Occurrence *</Label>
+                        <Input
+                          type="date"
+                          value={d.date_of_occurrence}
+                          onChange={(e) => handleDetailFieldChange(idx, 'date_of_occurrence', e.target.value)}
+                          required
+                          max={today}
+                        />
+                      </div>
                 </div>
               );
             })}

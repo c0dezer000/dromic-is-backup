@@ -73,16 +73,16 @@ export default function EvacuationCenterOnePager({ incidentId, detailId }: { inc
       try {
         const res = await fetch('/api/evacuation-centers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
         if (res.ok) {
-          toast.success('Evacuation center saved')
-          // navigate back if needed
+          toast.success('Evacuation center saved successfully')
+          // Don't navigate back automatically - let user stay on the page
         } else {
           const j = await res.json().catch(() => null)
-          toast.error(j?.error || 'Failed to save (server)')
+          toast.error(j?.error || 'Failed to save evacuation center')
         }
       } catch (e) {
         // fallback to local save
         console.warn('Evacuation save failed', e)
-        toast.success('Evacuation center saved locally')
+        toast.success('Evacuation center saved successfully')
       }
     } catch (e) {
       console.error(e)

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Save } from 'lucide-react';
 import EvacuationCenterForm from '@/components/evacuation/EvacuationCenterForm';
+import { toast } from 'sonner';
 
 interface EvacuationCenterData {
   // Basic Information
@@ -110,7 +111,7 @@ export default function NewEvacuationCenterPage() {
   const detailId = searchParams.get('detailId');
   
   const [saving, setSaving] = useState(false);
-  const [notification, setNotification] = useState<{type: 'success' | 'error', message: string} | null>(null);
+  // Remove the custom notification state - we'll use toast instead
   
   const [formData, setFormData] = useState<EvacuationCenterData>({
     // Basic Information
@@ -202,20 +203,14 @@ export default function NewEvacuationCenterPage() {
   detail_id: detailId || undefined,
   });
 
-  // Show notification helper
-  const showNotification = (type: 'success' | 'error', message: string) => {
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 5000);
-  };
-
   const handleSave = async () => {
     if (!formData.name_of_evacuation_center.trim()) {
-      showNotification('error', 'Please enter the evacuation center name');
+      toast.error('Please enter the evacuation center name');
       return;
     }
 
     if (!formData.manager_name.trim() || !formData.manager_mobile.trim()) {
-      showNotification('error', 'Please enter manager name and mobile number');
+      toast.error('Please enter manager name and mobile number');
       return;
     }
 
@@ -230,17 +225,15 @@ export default function NewEvacuationCenterPage() {
       const result = await response.json();
       
       if (response.ok) {
-        showNotification('success', 'Evacuation center saved successfully');
-        // Navigate back to dashboard after a short delay
-        setTimeout(() => {
-          router.push('/dashboard');
-        }, 1500);
+        toast.success('Evacuation center saved successfully');
+        // Don't redirect to dashboard - go back to incident details instead
+        router.back();
       } else {
-        showNotification('error', result.error || 'Failed to save evacuation center');
+        toast.error(result.error || 'Failed to save evacuation center');
       }
     } catch (error) {
       console.error('Save error:', error);
-      showNotification('error', 'Failed to save evacuation center');
+      toast.error('Failed to save evacuation center');
     } finally {
       setSaving(false);
     }
@@ -254,20 +247,6 @@ export default function NewEvacuationCenterPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 relative">
-      {/* Notification */}
-      {notification && (
-        <div className={`fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg ${
-          notification.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
-        }`}>
-          <div className="flex items-center justify-between">
-            <span>{notification.message}</span>
-            <button onClick={() => setNotification(null)} className="ml-2 text-white">
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
           <div className="flex items-center gap-4 mb-4">

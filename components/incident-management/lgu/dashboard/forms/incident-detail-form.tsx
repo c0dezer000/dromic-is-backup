@@ -325,18 +325,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             </div>
           </div>
 
-          {/* Date of Occurrence Field (moved below Category/Subcategory) */}
-          <div className="space-y-2">
-            <Label htmlFor="date_of_occurrence">Date of Occurrence *</Label>
-            <Input
-              id="date_of_occurrence"
-              type="date"
-              value={formData.date_of_occurrence}
-              onChange={(e) => setFormData({ ...formData, date_of_occurrence: e.target.value })}
-              required
-              max={today} // Prevent future dates
-            />
-          </div>
+          {/* Date of Occurrence moved into Location Information below (per-location) */}
 
           {/* Location Information */}
           <div className="space-y-4">
@@ -396,6 +385,18 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            {/* Date of Occurrence for this location */}
+            <div className="space-y-2">
+              <Label htmlFor="date_of_occurrence">Date of Occurrence *</Label>
+              <Input
+                id="date_of_occurrence"
+                type="date"
+                value={formData.date_of_occurrence}
+                onChange={(e) => setFormData({ ...formData, date_of_occurrence: e.target.value })}
+                required
+                max={today} // Prevent future dates
+              />
             </div>
           </div>
 

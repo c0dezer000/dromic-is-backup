@@ -36,8 +36,8 @@ export default function AddBarangayForm({ incident, onSaved, onCancel }: Props) 
 
   // Load location data from public/psgc on mount (client-side)
   useEffect(() => {
-    const base = '/psgc'
-    const read = (url: string) => fetch(url).then(r => r.json()).catch(() => [])
+  const base = '/data'
+  const read = (url: string) => fetch(url).then(r => r.json()).catch(() => [])
 
   const normalize = (items: any[], codeKeys: string[], nameKeys: string[], parentKeys: string[] = []) => {
       return (items || []).map((it: any) => {
@@ -74,18 +74,58 @@ export default function AddBarangayForm({ incident, onSaved, onCancel }: Props) 
     }
 
     Promise.all([
-      read(`${base}/region.json`),
-      read(`${base}/province.json`),
-      // prefer psgc_city_1q23.json but fallback to municipal-city.json
-      read(`${base}/psgc_city_1q23.json`).then(d => d.length ? d : read(`${base}/municipal-city.json`)).catch(() => []),
+      read(`${base}/psgc_regions_1q23.json`),
+      read(`${base}/psgc_provinces_1q23.json`),
+      // prefer psgc_cities_1q23.json (plural) and fallback to older municipal-city if needed
+      read(`${base}/psgc_cities_1q23.json`).then(d => d.length ? d : read(`/psgc/municipal-city.json`)).catch(() => []),
       read(`${base}/psgc_barangays_1q23.json`)
     ])
       .then(([regionData, provinceData, cityData, barangayData]) => {
         try {
           const regs = normalize(regionData, ['region_code', 'regioncode', 'code'], ['region_name', 'name', 'region']).sort((a,b) => a.name.localeCompare(b.name))
           const provs = normalize(provinceData, ['province_code', 'provincecode', 'code'], ['province_name', 'name', 'province'])
-          const cits = normalize(cityData, ['city_code', 'citycode', 'code'], ['city_name', 'name', 'city_municipality', 'city'])
-          const brgys = normalize(barangayData, ['barangay_code', 'brgy_code', 'code'], ['barangay_name', 'name', 'brgy_name', 'barangay'])
+          let cits = normalize(cityData, ['city_code', 'citycode', 'code'], ['city_name', 'name', 'city_municipality', 'city'])
+          let brgys = normalize(barangayData, ['barangay_code', 'brgy_code', 'code'], ['barangay_name', 'name', 'brgy_name', 'barangay'])
+
+          // Robust parent derivation: prefer matching by trimmed numeric PSGC prefixes instead of fixed slicing rules.
+          const stripDigits = (s: any) => String(s || '').replace(/\D/g, '').replace(/0+$/g, '')
+
+          // For each city, try to find the province whose (trimmed) code is a prefix of the city's (trimmed) code.
+          if (provs && provs.length && cits && cits.length) {
+            const provStrips = provs.map(p => ({ item: p, key: stripDigits(p.code) }))
+            cits = cits.map((city: any) => {
+              try {
+                const cityKey = stripDigits(city.code)
+                // find all provinces where provKey is a prefix of cityKey
+                const matches = provStrips.filter(ps => cityKey && ps.key && cityKey.startsWith(ps.key))
+                if (matches.length) {
+                  // pick the most specific (longest) match
+                  matches.sort((a,b) => b.key.length - a.key.length)
+                  return { ...city, parent: matches[0].item.code }
+                }
+              } catch (e) {
+                // ignore and fallback
+              }
+              // fallback to previous heuristic
+              try { return { ...city, parent: String(city.code).slice(0,4) + '000000' } } catch(e) { return city }
+            })
+          }
+
+          // For barangays, match against cities similarly
+          if (cits && cits.length && brgys && brgys.length) {
+            const cityStrips = cits.map(c => ({ item: c, key: stripDigits(c.code) }))
+            brgys = brgys.map((b: any) => {
+              try {
+                const bKey = stripDigits(b.code)
+                const matches = cityStrips.filter(cs => bKey && cs.key && bKey.startsWith(cs.key))
+                if (matches.length) {
+                  matches.sort((a,b) => b.key.length - a.key.length)
+                  return { ...b, parent: matches[0].item.code }
+                }
+              } catch (e) {}
+              try { return { ...b, parent: String(b.code).slice(0,7) + '000' } } catch(e) { return b }
+            })
+          }
           console.info('PSGC loaded:', { regions: regs.length, provinces: provs.length, cities: cits.length, barangays: brgys.length })
           setRegions(regs)
           setProvinces(provs)

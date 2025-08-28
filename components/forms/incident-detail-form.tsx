@@ -69,25 +69,80 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
         setDisasterOptions(options);
         setFilteredOptions(options);
 
-        // Regions
-        const regionRes = await fetch('/data/psgc_regions_1q23.json');
-        const regionData = await regionRes.json();
-        setRegions(regionData);
+  // Regions / Provinces / Cities / Barangays (normalize to { code, name, parent })
+  const regionRes = await fetch('/data/psgc_regions_1q23.json');
+  const regionData = await regionRes.json();
 
-        // Provinces
-        const provinceRes = await fetch('/data/psgc_provinces_1q23.json');
-        const provinceData = await provinceRes.json();
-        setProvinces(provinceData);
+  const provinceRes = await fetch('/data/psgc_provinces_1q23.json');
+  const provinceData = await provinceRes.json();
 
-        // Cities
-        const cityRes = await fetch('/data/psgc_cities_1q23.json');
-        const cityData = await cityRes.json();
-        setCities(cityData);
+  const cityRes = await fetch('/data/psgc_cities_1q23.json');
+  const cityData = await cityRes.json();
 
-        // Barangays
-        const barangayRes = await fetch('/data/psgc_barangays_1q23.json');
-        const barangayData = await barangayRes.json();
-        setBarangays(barangayData);
+  const barangayRes = await fetch('/data/psgc_barangays_1q23.json');
+  const barangayData = await barangayRes.json();
+
+        const normalize = (items: any[], codeKeys: string[], nameKeys: string[], parentKeys: string[] = []) => {
+          return (items || []).map((it: any) => {
+            const find = (cands: string[]) => { for (const k of cands) if (it[k] !== undefined) return it[k]; return undefined }
+            const code = find(codeKeys) ?? find(['code', 'psgc_id', 'psgc']) ?? undefined
+            const name = find(nameKeys) ?? find(['name']) ?? undefined
+            let parent = ''
+            if (parentKeys.length) parent = (find(parentKeys) ?? '')
+            const cleanCode = code ? String(code).trim() : ''
+            const cleanName = name ? String(name).trim() : ''
+            return { code: cleanCode, name: cleanName, parent: parent ? String(parent).trim() : '' }
+          }).filter((x: any) => x.code && x.name)
+        }
+
+        const regs = normalize(regionData, ['region_code', 'regioncode', 'code'], ['region_name', 'name', 'region']).sort((a:any,b:any)=>a.name.localeCompare(b.name))
+        const provs = normalize(provinceData, ['province_code', 'provincecode', 'code'], ['province_name', 'name', 'province'])
+        let cits = normalize(cityData, ['city_code', 'citycode', 'code'], ['city_name', 'name', 'city_municipality', 'city'])
+        let brgys = normalize(barangayData, ['barangay_code', 'brgy_code', 'code'], ['barangay_name', 'name', 'brgy_name', 'barangay'])
+
+        // Robust parent derivation by matching numeric PSGC prefixes (strip non-digits and trailing zeros)
+        const stripDigits = (s: any) => String(s || '').replace(/\D/g, '').replace(/0+$/g, '')
+        if (provs && provs.length && cits && cits.length) {
+          const provStrips = provs.map(p => ({ item: p, key: stripDigits(p.code) }))
+          cits = cits.map((city: any) => {
+            try {
+              const cityKey = stripDigits(city.code)
+              const matches = provStrips.filter(ps => cityKey && ps.key && cityKey.startsWith(ps.key))
+              if (matches.length) {
+                matches.sort((a,b) => b.key.length - a.key.length)
+                return { ...city, parent: matches[0].item.code }
+              }
+            } catch (e) {}
+            try {
+              return { ...city, parent: String(city.code).slice(0,4) + '000000' }
+            } catch(e) {
+              return city
+            }
+          })
+        }
+        if (cits && cits.length && brgys && brgys.length) {
+          const cityStrips = cits.map(c => ({ item: c, key: stripDigits(c.code) }))
+          brgys = brgys.map((b: any) => {
+            try {
+              const bKey = stripDigits(b.code)
+              const matches = cityStrips.filter(cs => bKey && cs.key && bKey.startsWith(cs.key))
+              if (matches.length) {
+                matches.sort((a,b) => b.key.length - a.key.length)
+                return { ...b, parent: matches[0].item.code }
+              }
+            } catch (e) {}
+            try {
+              return { ...b, parent: String(b.code).slice(0,7) + '000' }
+            } catch(e) {
+              return b
+            }
+          })
+        }
+
+        setRegions(regs)
+        setProvinces(provs)
+        setCities(cits)
+        setBarangays(brgys)
       } catch (err) {
         setDisasterOptions([]);
         setFilteredOptions([]);
@@ -115,9 +170,18 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
 
         setFormData(prev => ({ ...prev, region: regionCode, province: provinceCode, city_municipality: cityCode }));
         // Pre-filter dependent selects
-        if (regionCode) setFilteredProvinces((await Promise.resolve(provinces)).filter(p => p.region === regionCode));
-        if (provinceCode) setFilteredCities((await Promise.resolve(cities)).filter(c => c.province === provinceCode));
-        if (cityCode) setFilteredBarangays((await Promise.resolve(barangays)).filter(b => b.city === cityCode));
+        if (regionCode) {
+          const regionPrefix = String(regionCode).slice(0,2)
+          setFilteredProvinces((await Promise.resolve(provinces)).filter(p => String(p.parent) === String(regionCode) || String(p.code || '').startsWith(regionPrefix)))
+        }
+        if (provinceCode) {
+          const provPrefix = String(provinceCode).slice(0,4)
+          setFilteredCities((await Promise.resolve(cities)).filter(c => String(c.parent) === String(provinceCode) || String(c.code || '').startsWith(provPrefix)))
+        }
+        if (cityCode) {
+          const cityPrefix = String(cityCode).slice(0,7)
+          setFilteredBarangays((await Promise.resolve(barangays)).filter(b => String(b.parent) === String(cityCode) || String(b.code || '').startsWith(cityPrefix)))
+        }
       } catch (e) {
         // ignore
       }
@@ -158,20 +222,23 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
   // Location handlers
   const handleRegionChange = (code: string) => {
     setFormData({ ...formData, region: code, province: '', city_municipality: '', barangay: '' });
-    setFilteredProvinces(provinces.filter(p => p.region === code));
+    const regionPrefix = String(code).slice(0,2)
+    setFilteredProvinces(provinces.filter(p => String(p.parent) === String(code) || String(p.code || '').startsWith(regionPrefix)));
     setFilteredCities([]);
     setFilteredBarangays([]);
   };
 
   const handleProvinceChange = (code: string) => {
     setFormData({ ...formData, province: code, city_municipality: '', barangay: '' });
-    setFilteredCities(cities.filter(c => c.province === code));
+    const provPrefix = String(code).slice(0,4)
+    setFilteredCities(cities.filter(c => String(c.parent) === String(code) || String(c.code || '').startsWith(provPrefix)));
     setFilteredBarangays([]);
   };
 
   const handleCityChange = (code: string) => {
     setFormData({ ...formData, city_municipality: code, barangay: '' });
-    setFilteredBarangays(barangays.filter(b => b.city === code));
+    const cityPrefix = String(code).slice(0,7)
+    setFilteredBarangays(barangays.filter(b => String(b.parent) === String(code) || String(b.code || '').startsWith(cityPrefix)));
   };
 
   const handleBarangayChange = (code: string) => {
@@ -182,6 +249,11 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
     e.preventDefault();
     
     try {
+      // Client-side validation: date_of_occurrence must not be in the future
+      if (formData.date_of_occurrence && formData.date_of_occurrence > new Date().toISOString().slice(0,10)) {
+        alert('Date of occurrence cannot be in the future.');
+        return;
+      }
       const response = await fetch('/api/incidents', {
         method: 'POST',
         headers: {
@@ -237,17 +309,7 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
             />
           </div>
 
-          {/* Date of Occurrence Field */}
-          <div className="space-y-2">
-            <Label htmlFor="date_of_occurrence">Date of Occurrence *</Label>
-            <Input
-              id="date_of_occurrence"
-              type="date"
-              value={formData.date_of_occurrence}
-              onChange={(e) => setFormData({ ...formData, date_of_occurrence: e.target.value })}
-              required
-            />
-          </div>
+          {/* Date of Occurrence is captured per-location in the Location Information block below */}
 
           {/* Disaster Type Selection */}
           <div className="space-y-2">
@@ -363,6 +425,16 @@ export default function IncidentDetailForm({ onClose, onSubmit }: IncidentDetail
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            {/* Date of Occurrence for this location */}
+            <div className="space-y-2">
+              <Label>Date of Occurrence *</Label>
+              <Input
+                type="date"
+                value={formData.date_of_occurrence}
+                onChange={(e) => setFormData({ ...formData, date_of_occurrence: e.target.value })}
+                required
+              />
             </div>
           </div>
 

@@ -98,7 +98,9 @@ export async function POST(req: NextRequest) {
           sub_category: d.sub_category || d.subcategory || body.subcategory || null,
           sub_incident_name: d.sub_incident_name || d.subincident_name || d.sub_incident_name || null,
           summary: d.summary || null,
-          reported_datetime: d.reported_datetime ? new Date(d.reported_datetime) : now,
+          // Persist the per-detail date_of_occurrence when provided. Fall back to
+          // an explicit reported_datetime from the client, then to now.
+          reported_datetime: d.date_of_occurrence ? new Date(d.date_of_occurrence) : (d.reported_datetime ? new Date(d.reported_datetime) : now),
           created_by: session.user.id,
           created_at: now,
           updated_at: now,

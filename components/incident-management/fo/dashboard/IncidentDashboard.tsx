@@ -242,7 +242,7 @@ export default function IncidentDashboardFO() {
 
             <TabsContent value="reports-analytics" className="p-6">
               {incidentId ? (
-                <ReportsAnalyticsPanel incidentId={incidentId} />
+                <ReportsAnalyticsPanel incidentId={incidentId} isLGU={false} />
               ) : (
                 <div className="text-center py-12">
                   <p className="text-gray-500">Select an incident from the "My Reports" tab to view detailed analytics.</p>
