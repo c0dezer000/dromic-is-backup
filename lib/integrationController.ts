@@ -148,17 +148,18 @@ export class IntegrationController {
         this._getAssistanceReports(incidentId)
       ]);
 
-      const response = {
+    const response = {
         incident,
         incidentDetails: incidentDetails.map((row: any) => ({
           ...row,
           damaged_houses_assessment: row.damaged_houses_assessment || null
         })),
         evacuationReports: evacuationReports.map((row: any) => ({
-          ...row,
-          facilities: row.facilities || [],
-          demographics: row.demographics || [],
-          sectoral_groups: row.sectoral_groups || []
+      ...row,
+      // normalize property names used by front-end/narrative builders
+      facilities: row.evacuation_center_facilities || [],
+      demographics: row.evacuee_demographics || [],
+      sectoral_groups: row.evacuee_sectoral_group || []
         })),
         assistanceReports: assistanceReports.map((row: any) => ({
           ...row,
@@ -167,12 +168,12 @@ export class IntegrationController {
       };
 
       // Build a map of detail-id → detail row
-      const detailMap = new Map(
+  const detailMap = new Map(
         response.incidentDetails.map((d: any) => [d.id, d])
       );
 
       // Enrich evacuationReports with detail locations
-      response.evacuationReports = response.evacuationReports.map((r: any) => {
+  response.evacuationReports = response.evacuationReports.map((r: any) => {
         const detail = detailMap.get(r.detail_id);
         return {
           ...r,
@@ -272,8 +273,12 @@ export class IntegrationController {
   }
 
   async _updateIncidentDetailsSheet(spreadsheetId: string, incidentDetails: any[]) {
-    const usedRows: Record<string, Set<number>> = {};
-    
+  const usedRows: Record<string, Set<number>> = {};
+  const touchedTabs = new Set<string>();
+  const totalsByTab: Record<string, Record<string, number>> = {};
+  const totalsByCity: Record<string, Record<string, Record<string, number>>> = {};
+  const headerRowByCity: Record<string, Record<string, number>> = {};
+
     const sortedDetails = [...incidentDetails].sort((a, b) => {
       const regionComp = (a.region || "").localeCompare(b.region || "");
       if (regionComp !== 0) return regionComp;
@@ -303,6 +308,22 @@ export class IntegrationController {
       if (!usedRows[tabName]) {
         usedRows[tabName] = new Set();
       }
+  touchedTabs.add(tabName);
+  if (!totalsByTab[tabName]) totalsByTab[tabName] = {};
+  if (!totalsByCity[tabName]) totalsByCity[tabName] = {};
+  if (!headerRowByCity[tabName]) headerRowByCity[tabName] = {};
+
+      const addTotal = (col: string, value: number) => {
+        if (!Number.isFinite(value)) return;
+        totalsByTab[tabName][col] = (totalsByTab[tabName][col] || 0) + value;
+      };
+      const addCityTotal = (col: string, value: number) => {
+        if (!Number.isFinite(value)) return;
+        const cityKey = String(detail.city_municipality || '');
+        if (!cityKey) return;
+        if (!totalsByCity[tabName][cityKey]) totalsByCity[tabName][cityKey] = {};
+        totalsByCity[tabName][cityKey][col] = (totalsByCity[tabName][cityKey][col] || 0) + value;
+      };
 
       const searchCol = tabName === 'National Capital Region (NCR)' ? 'A:B' : 'B:B';
       const searchRange = `${tabName}!${searchCol}`;
@@ -316,117 +337,228 @@ export class IntegrationController {
 
         const matchingRows: number[] = [];
         values.forEach((row: any[], index: number) => {
-          const cellValue = tabName === 'National Capital Region (NCR)' ? row.join(" ") : (row[0] || "");
-          if (cellValue.toLowerCase().includes(detail.city_municipality.toLowerCase())) {
-            matchingRows.push(index + 1);
+          const cellValue = tabName === 'National Capital Region (NCR)' ? row.join(' ') : (row[0] || '');
+          if (cellValue && detail.city_municipality && cellValue.toLowerCase().includes(String(detail.city_municipality).toLowerCase())) {
+            matchingRows.push(index + 1); // 1-based row index
           }
         });
 
-        let targetRow;
-        if (matchingRows.length > 0) {
-          targetRow = Math.max(...matchingRows);
-        } else {
-          targetRow = values.length || 1;
+        const lastRow = values.length; // count of populated rows in search range
+        let writeRow = matchingRows.length > 0 ? Math.max(...matchingRows) + 1 : (lastRow + 1 || 1);
+        if (matchingRows.length > 0 && detail.city_municipality) {
+          const cityKey = String(detail.city_municipality);
+          const header = Math.min(...matchingRows);
+          if (!headerRowByCity[tabName][cityKey] || header < headerRowByCity[tabName][cityKey]) {
+            headerRowByCity[tabName][cityKey] = header;
+          }
         }
 
-        usedRows[tabName].add(targetRow);
-        const insertPosition = targetRow + 2;
+        // Fetch all evacuation reports belonging to this detail
+        const evacReports = await this._getEvacuationReportsForDetail(detail.id);
+        const rowsNeeded = Math.max(evacReports.length, 1); // at least one row even if no evac
 
-        // Insert a new row
-        await this.sheets.spreadsheets.batchUpdate({
-          spreadsheetId,
-          resource: {
-            requests: [{
-              insertDimension: {
-                range: {
-                  sheetId: await this._getSheetIdByName(spreadsheetId, tabName),
-                  dimension: 'ROWS',
-                  startIndex: targetRow,
-                  endIndex: targetRow + 1
+        // Insert the number of rows needed in a single batch
+        const sheetId = await this._getSheetIdByName(spreadsheetId, tabName);
+        if (rowsNeeded > 0) {
+          await this.sheets.spreadsheets.batchUpdate({
+            spreadsheetId,
+            resource: {
+              requests: [{
+                insertDimension: {
+                  range: {
+                    sheetId,
+                    dimension: 'ROWS',
+                    startIndex: Math.max(writeRow - 1, 0),
+                    endIndex: Math.max(writeRow - 1 + rowsNeeded, 0)
+                  }
                 }
-              }
-            }]
+              }]
+            }
+          });
+        }
+
+  const partiallyDamaged = Number(detail.damaged_houses_assessment?.partially_damaged) || 0;
+  const totallyDamaged = Number(detail.damaged_houses_assessment?.totally_damaged) || 0;
+
+  const batchedUpdates: any[] = [];
+
+        // Helper to push common detail columns for a given row index
+        const pushCommonColumns = (targetRow: number, isFirstRow: boolean) => {
+          batchedUpdates.push(
+            { range: `${tabName}!H${targetRow}:H${targetRow}`, values: [[detail.barangay]] },
+            { range: `${tabName}!I${targetRow}:I${targetRow}`, values: [['1']] },
+          );
+          if (isFirstRow) {
+            batchedUpdates.push(
+              { range: `${tabName}!J${targetRow}:J${targetRow}`, values: [[Number(detail.affected_families) || 0]] },
+              { range: `${tabName}!K${targetRow}:K${targetRow}`, values: [[Number(detail.affected_individuals) || 0]] },
+              { range: `${tabName}!L${targetRow}:L${targetRow}`, values: [[Number(detail.families_4ps) || 0]] },
+              { range: `${tabName}!DG${targetRow}:DG${targetRow}`, values: [[partiallyDamaged]] },
+              { range: `${tabName}!DF${targetRow}:DF${targetRow}`, values: [[totallyDamaged]] },
+            );
+            addTotal('J', Number(detail.affected_families) || 0);
+            addTotal('K', Number(detail.affected_individuals) || 0);
+            addTotal('L', Number(detail.families_4ps) || 0);
+            addTotal('DG', partiallyDamaged);
+            addTotal('DF', totallyDamaged);
+            addCityTotal('J', Number(detail.affected_families) || 0);
+            addCityTotal('K', Number(detail.affected_individuals) || 0);
+            addCityTotal('L', Number(detail.families_4ps) || 0);
+            addCityTotal('DG', partiallyDamaged);
+            addCityTotal('DF', totallyDamaged);
           }
-        });
+        };
 
-        targetRow = insertPosition;
+        if (evacReports.length === 0) {
+          // No evac report: still push a blank row with detail context so totals can include zeros
+          const targetRow = writeRow;
+          pushCommonColumns(targetRow, true);
+        } else {
+          // One row per evacuation report
+          let currentRow = writeRow;
+          for (const [idx, evacData] of evacReports.entries()) {
+            const targetRow = currentRow;
+            currentRow += 1;
+            pushCommonColumns(targetRow, idx === 0);
 
-        // Get evacuation center data
-        const evacData = await this._getEvacuationDataForDetail(detail.id);
-        
-        const partiallyDamaged = detail.damaged_houses_assessment?.partially_damaged || '';
-        const totallyDamaged = detail.damaged_houses_assessment?.totally_damaged || '';
+            // Evacuation center data
+            batchedUpdates.push(
+              { range: `${tabName}!M${targetRow}:M${targetRow}`, values: [['1']] },
+              { range: `${tabName}!N${targetRow}:N${targetRow}`, values: [['1']] },
+              { range: `${tabName}!O${targetRow}:O${targetRow}`, values: [[evacData.name_of_evacuation_center || '']] },
+              { range: `${tabName}!P${targetRow}:P${targetRow}`, values: [[evacData.address || '']] },
+              { range: `${tabName}!Q${targetRow}:Q${targetRow}`, values: [[evacData.origin_brgy_name || '']] },
+              { range: `${tabName}!R${targetRow}:R${targetRow}`, values: [[evacData.origin_brgy_count || 0]] },
+              { range: `${tabName}!S${targetRow}:S${targetRow}`, values: [[evacData.inside_ec_families_cumulative || 0]] },
+              { range: `${tabName}!T${targetRow}:T${targetRow}`, values: [[evacData.inside_ec_families_now || 0]] },
+              { range: `${tabName}!U${targetRow}:U${targetRow}`, values: [[evacData.inside_ec_persons_cumulative || 0]] },
+              { range: `${tabName}!V${targetRow}:V${targetRow}`, values: [[evacData.inside_ec_persons_now || 0]] },
+              { range: `${tabName}!W${targetRow}:W${targetRow}`, values: [[evacData.outside_ec_families_cumulative || 0]] },
+              { range: `${tabName}!X${targetRow}:X${targetRow}`, values: [[evacData.outside_ec_families_now || 0]] },
+              { range: `${tabName}!Y${targetRow}:Y${targetRow}`, values: [[evacData.outside_ec_persons_cumulative || 0]] },
+              { range: `${tabName}!Z${targetRow}:Z${targetRow}`, values: [[evacData.outside_ec_persons_now || 0]] },
 
-        const updateData = [
-          { range: `${tabName}!H${targetRow}:H${targetRow}`, values: [[detail.barangay]] },
-          { range: `${tabName}!I${targetRow}:I${targetRow}`, values: [['1']] },
-          { range: `${tabName}!J${targetRow}:J${targetRow}`, values: [[detail.affected_families]] },
-          { range: `${tabName}!K${targetRow}:K${targetRow}`, values: [[detail.affected_individuals]] },
-          { range: `${tabName}!L${targetRow}:L${targetRow}`, values: [[detail.families_4ps]] },
-          { range: `${tabName}!DG${targetRow}:DG${targetRow}`, values: [[partiallyDamaged]] },
-          { range: `${tabName}!DF${targetRow}:DF${targetRow}`, values: [[totallyDamaged]] },
-          
-          // Evacuation center data
-          { range: `${tabName}!M${targetRow}:M${targetRow}`, values: [['1']] },
-          { range: `${tabName}!N${targetRow}:N${targetRow}`, values: [['1']] },
-          { range: `${tabName}!O${targetRow}:O${targetRow}`, values: [[evacData.name_of_evacuation_center || '']] },
-          { range: `${tabName}!P${targetRow}:P${targetRow}`, values: [[evacData.address || '']] },
-          { range: `${tabName}!Q${targetRow}:Q${targetRow}`, values: [[evacData.origin_brgy_name || '']] },
-          { range: `${tabName}!R${targetRow}:R${targetRow}`, values: [[evacData.origin_brgy_count || 0]] },
-          { range: `${tabName}!S${targetRow}:S${targetRow}`, values: [[evacData.inside_ec_families_cumulative || 0]] },
-          { range: `${tabName}!T${targetRow}:T${targetRow}`, values: [[evacData.inside_ec_families_now || 0]] },
-          { range: `${tabName}!U${targetRow}:U${targetRow}`, values: [[evacData.inside_ec_persons_cumulative || 0]] },
-          { range: `${tabName}!V${targetRow}:V${targetRow}`, values: [[evacData.inside_ec_persons_now || 0]] },
-          { range: `${tabName}!W${targetRow}:W${targetRow}`, values: [[evacData.outside_ec_families_cumulative || 0]] },
-          { range: `${tabName}!X${targetRow}:X${targetRow}`, values: [[evacData.outside_ec_families_now || 0]] },
-          { range: `${tabName}!Y${targetRow}:Y${targetRow}`, values: [[evacData.outside_ec_persons_cumulative || 0]] },
-          { range: `${tabName}!Z${targetRow}:Z${targetRow}`, values: [[evacData.outside_ec_persons_now || 0]] },
-          
-          // Demographics data
-          { range: `${tabName}!AE${targetRow}:AE${targetRow}`, values: [[evacData.infant_male_cumulative || 0]] },
-          { range: `${tabName}!AF${targetRow}:AF${targetRow}`, values: [[evacData.infant_male_now || 0]] },
-          { range: `${tabName}!AG${targetRow}:AG${targetRow}`, values: [[evacData.infant_female_cumulative || 0]] },
-          { range: `${tabName}!AH${targetRow}:AH${targetRow}`, values: [[evacData.infant_female_now || 0]] },
-          { range: `${tabName}!AI${targetRow}:AI${targetRow}`, values: [[evacData.toddler_male_cumulative || 0]] },
-          { range: `${tabName}!AJ${targetRow}:AJ${targetRow}`, values: [[evacData.toddler_male_now || 0]] },
-          { range: `${tabName}!AK${targetRow}:AK${targetRow}`, values: [[evacData.toddler_female_cumulative || 0]] },
-          { range: `${tabName}!AL${targetRow}:AL${targetRow}`, values: [[evacData.toddler_female_now || 0]] },
-          { range: `${tabName}!AM${targetRow}:AM${targetRow}`, values: [[evacData.preschool_male_cumulative || 0]] },
-          { range: `${tabName}!AN${targetRow}:AN${targetRow}`, values: [[evacData.preschool_male_now || 0]] },
-          { range: `${tabName}!AO${targetRow}:AO${targetRow}`, values: [[evacData.preschool_female_cumulative || 0]] },
-          { range: `${tabName}!AP${targetRow}:AP${targetRow}`, values: [[evacData.preschool_female_now || 0]] },
-          { range: `${tabName}!AQ${targetRow}:AQ${targetRow}`, values: [[evacData.school_age_male_cumulative || 0]] },
-          { range: `${tabName}!AR${targetRow}:AR${targetRow}`, values: [[evacData.school_age_male_now || 0]] },
-          { range: `${tabName}!AS${targetRow}:AS${targetRow}`, values: [[evacData.school_age_female_cumulative || 0]] },
-          { range: `${tabName}!AT${targetRow}:AT${targetRow}`, values: [[evacData.school_age_female_now || 0]] },
-          { range: `${tabName}!BF${targetRow}:BF${targetRow}`, values: [[evacData.elderly_female_now || 0]] }
-        ];
+              // Demographics data
+              { range: `${tabName}!AE${targetRow}:AE${targetRow}`, values: [[evacData.infant_male_cumulative || 0]] },
+              { range: `${tabName}!AF${targetRow}:AF${targetRow}`, values: [[evacData.infant_male_now || 0]] },
+              { range: `${tabName}!AG${targetRow}:AG${targetRow}`, values: [[evacData.infant_female_cumulative || 0]] },
+              { range: `${tabName}!AH${targetRow}:AH${targetRow}`, values: [[evacData.infant_female_now || 0]] },
+              { range: `${tabName}!AI${targetRow}:AI${targetRow}`, values: [[evacData.toddler_male_cumulative || 0]] },
+              { range: `${tabName}!AJ${targetRow}:AJ${targetRow}`, values: [[evacData.toddler_male_now || 0]] },
+              { range: `${tabName}!AK${targetRow}:AK${targetRow}`, values: [[evacData.toddler_female_cumulative || 0]] },
+              { range: `${tabName}!AL${targetRow}:AL${targetRow}`, values: [[evacData.toddler_female_now || 0]] },
+              { range: `${tabName}!AM${targetRow}:AM${targetRow}`, values: [[evacData.preschool_male_cumulative || 0]] },
+              { range: `${tabName}!AN${targetRow}:AN${targetRow}`, values: [[evacData.preschool_male_now || 0]] },
+              { range: `${tabName}!AO${targetRow}:AO${targetRow}`, values: [[evacData.preschool_female_cumulative || 0]] },
+              { range: `${tabName}!AP${targetRow}:AP${targetRow}`, values: [[evacData.preschool_female_now || 0]] },
+              { range: `${tabName}!AQ${targetRow}:AQ${targetRow}`, values: [[evacData.school_age_male_cumulative || 0]] },
+              { range: `${tabName}!AR${targetRow}:AR${targetRow}`, values: [[evacData.school_age_male_now || 0]] },
+              { range: `${tabName}!AS${targetRow}:AS${targetRow}`, values: [[evacData.school_age_female_cumulative || 0]] },
+              { range: `${tabName}!AT${targetRow}:AT${targetRow}`, values: [[evacData.school_age_female_now || 0]] },
+              // Teenage
+              { range: `${tabName}!AU${targetRow}:AU${targetRow}`, values: [[evacData.teenage_male_cumulative || 0]] },
+              { range: `${tabName}!AV${targetRow}:AV${targetRow}`, values: [[evacData.teenage_male_now || 0]] },
+              { range: `${tabName}!AW${targetRow}:AW${targetRow}`, values: [[evacData.teenage_female_cumulative || 0]] },
+              { range: `${tabName}!AX${targetRow}:AX${targetRow}`, values: [[evacData.teenage_female_now || 0]] },
+              // Adult
+              { range: `${tabName}!AY${targetRow}:AY${targetRow}`, values: [[evacData.adult_male_cumulative || 0]] },
+              { range: `${tabName}!AZ${targetRow}:AZ${targetRow}`, values: [[evacData.adult_male_now || 0]] },
+              { range: `${tabName}!BA${targetRow}:BA${targetRow}`, values: [[evacData.adult_female_cumulative || 0]] },
+              { range: `${tabName}!BB${targetRow}:BB${targetRow}`, values: [[evacData.adult_female_now || 0]] },
+              // Elderly
+              { range: `${tabName}!BC${targetRow}:BC${targetRow}`, values: [[evacData.elderly_male_cumulative || 0]] },
+              { range: `${tabName}!BD${targetRow}:BD${targetRow}`, values: [[evacData.elderly_male_now || 0]] },
+              { range: `${tabName}!BE${targetRow}:BE${targetRow}`, values: [[evacData.elderly_female_cumulative || 0]] },
+              { range: `${tabName}!BF${targetRow}:BF${targetRow}`, values: [[evacData.elderly_female_now || 0]] },
+            );
 
-        // Add facility data
-        const facilityData = evacData.facilities?.[0] || {};
-        Object.entries(this._facilityColumnMappings).forEach(([facilityKey, column]) => {
-          const value = facilityData[facilityKey];
-          if (value !== undefined) {
-            updateData.push({
-              range: `${tabName}!${column}${targetRow}:${column}${targetRow}`,
-              values: [[value]]
+            // Add to totals for all numeric columns we just wrote
+            ['S','T','U','V','W','X','Y','Z'].forEach((c, idx) => {
+              const val = [evacData.inside_ec_families_cumulative, evacData.inside_ec_families_now, evacData.inside_ec_persons_cumulative, evacData.inside_ec_persons_now, evacData.outside_ec_families_cumulative, evacData.outside_ec_families_now, evacData.outside_ec_persons_cumulative, evacData.outside_ec_persons_now][idx] || 0;
+              addTotal(c, Number(val) || 0);
+              addCityTotal(c, Number(val) || 0);
+            });
+            const demoCols = ['AE','AF','AG','AH','AI','AJ','AK','AL','AM','AN','AO','AP','AQ','AR','AS','AT','AU','AV','AW','AX','AY','AZ','BA','BB','BC','BD','BE','BF'];
+            const demoVals = [
+              evacData.infant_male_cumulative, evacData.infant_male_now, evacData.infant_female_cumulative, evacData.infant_female_now,
+              evacData.toddler_male_cumulative, evacData.toddler_male_now, evacData.toddler_female_cumulative, evacData.toddler_female_now,
+              evacData.preschool_male_cumulative, evacData.preschool_male_now, evacData.preschool_female_cumulative, evacData.preschool_female_now,
+              evacData.school_age_male_cumulative, evacData.school_age_male_now, evacData.school_age_female_cumulative, evacData.school_age_female_now,
+              evacData.teenage_male_cumulative, evacData.teenage_male_now, evacData.teenage_female_cumulative, evacData.teenage_female_now,
+              evacData.adult_male_cumulative, evacData.adult_male_now, evacData.adult_female_cumulative, evacData.adult_female_now,
+              evacData.elderly_male_cumulative, evacData.elderly_male_now, evacData.elderly_female_cumulative, evacData.elderly_female_now,
+            ];
+            demoCols.forEach((c, i) => { const v = Number(demoVals[i]) || 0; addTotal(c, v); addCityTotal(c, v); });
+
+            // Facility data
+            const facilityData = (evacData as any).facilities?.[0] || (evacData as any).evacuation_center_facilities?.[0] || {};
+            Object.entries(this._facilityColumnMappings).forEach(([facilityKey, column]) => {
+              const value = (facilityData as any)[facilityKey];
+              if (value !== undefined) {
+                batchedUpdates.push({
+                  range: `${tabName}!${column}${targetRow}:${column}${targetRow}`,
+                  values: [[value]]
+                });
+              }
             });
           }
-        });
+        }
 
-        // Map assistance items for this detail
-        await this._mapAssistanceItems(spreadsheetId, tabName, targetRow, detail.id, updateData);
+        // Only map assistance items once (they're per detail, not per evac report)
+  await this._mapAssistanceItems(spreadsheetId, tabName, writeRow, detail.id, batchedUpdates, (col: string, value: number) => { addTotal(col, value); addCityTotal(col, value); });
 
         await this.sheets.spreadsheets.values.batchUpdate({
           spreadsheetId,
           resource: {
             valueInputOption: 'USER_ENTERED',
-            data: updateData
+            data: batchedUpdates
           }
         });
       } catch (error) {
         console.error(`Error processing detail for region "${detail.region}" (tab: "${tabName}"):`, error);
       }
+    }
+
+    // After inserting all rows, write per-city totals into header rows
+    for (const tab of touchedTabs) {
+      try {
+        await this._writeCityTotalsForTab(spreadsheetId, tab, totalsByCity[tab] || {}, headerRowByCity[tab] || {});
+      } catch (e) {
+        console.warn(`City/Province totals write warning for tab ${tab}:`, e);
+      }
+    }
+
+    // After inserting all rows for all details, write the Grand Total values computed from backend data
+    for (const tab of touchedTabs) {
+      try {
+        await this._writeGrandTotalForTab(spreadsheetId, tab, totalsByTab[tab] || {});
+      } catch (e) {
+        console.warn(`Grand Total write warning for tab ${tab}:`, e);
+      }
+    }
+  }
+
+  // Write per-city/province totals into each city's header row
+  async _writeCityTotalsForTab(
+    spreadsheetId: string,
+    tabName: string,
+    cityTotals: Record<string, Record<string, number>>,
+    cityHeaderRows: Record<string, number>
+  ) {
+    const updates: any[] = [];
+    for (const [cityKey, totals] of Object.entries(cityTotals || {})) {
+      const headerRow = cityHeaderRows?.[cityKey];
+      if (!headerRow) continue;
+      const rowNumber = headerRow; // 1-based
+      for (const [col, sum] of Object.entries(totals)) {
+        updates.push({ range: `${tabName}!${col}${rowNumber}:${col}${rowNumber}`, values: [[sum || 0]] });
+      }
+    }
+    if (updates.length) {
+      await this.sheets.spreadsheets.values.batchUpdate({
+        spreadsheetId,
+        resource: { valueInputOption: 'USER_ENTERED', data: updates }
+      });
     }
   }
 
@@ -457,6 +589,118 @@ export class IntegrationController {
     } catch (error) {
       console.error('Error updating spreadsheet:', error);
       throw error;
+    }
+  }
+
+  // Convert a column letter (e.g., 'A', 'AA') to zero-based index
+  _colToIndex(col: string) {
+    let idx = 0;
+    for (let i = 0; i < col.length; i++) {
+      idx = idx * 26 + (col.charCodeAt(i) - 64);
+    }
+    return idx - 1;
+  }
+
+  // Generate a list of column letters between start and end (inclusive)
+  _expandColumnRange(start: string, end: string) {
+    const letters: string[] = [];
+    const startIdx = this._colToIndex(start);
+    const endIdx = this._colToIndex(end);
+    for (let i = startIdx; i <= endIdx; i++) {
+      letters.push(this._indexToCol(i));
+    }
+    return letters;
+  }
+
+  // Convert zero-based column index to letter
+  _indexToCol(index: number) {
+    let n = index + 1;
+    let s = '';
+    while (n > 0) {
+      const r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  // Build a set of numeric columns we want to total per tab
+  _getNumericColumnsForTotals(): string[] {
+    const cols = new Set<string>();
+    // Affected and 4Ps
+    ['J','K','L'].forEach(c => cols.add(c));
+    // Evacuation counts
+    ;['S','T','U','V','W','X','Y','Z'].forEach(c => cols.add(c));
+    // Demographics AE..BF
+    this._expandColumnRange('AE','BF').forEach(c => cols.add(c));
+    // Sectoral group columns from mapping
+    Object.values(this._sectoralGroupMappings).forEach((m: any) => {
+      ['maleCumulative','maleNow','femCumulative','femNow'].forEach(k => {
+        const col = (m as any)[k];
+        if (col) cols.add(col);
+      });
+    });
+    // Assistance quantities and costs (select known columns we write to)
+    ;['DH','DI','DJ','DK','DL','DM','DN','DO','DR','DS','DT','DU','DV','DW','DX','DY','DZ','EA','EB','EC','ED','EE','EF','EG','EH','EI','EJ','EM','EO','EP','EQ','ER','ES','ET','EU','EV','EW','EX','EY','EZ','FC','FD','FE']
+      .forEach(c => cols.add(c));
+    return Array.from(cols);
+  }
+
+  // Write provided Grand Total column values into the tab's Grand Total row
+  async _writeGrandTotalForTab(spreadsheetId: string, tabName: string, totals: Record<string, number>) {
+    const getRes = await this.sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: `${tabName}!A:ZZ`
+    });
+    const values: any[][] = getRes.data.values || [];
+    if (!values.length) return;
+
+    let grandRowIdx = -1;
+    for (let r = 0; r < values.length; r++) {
+      const row = values[r] || [];
+      if (row.some((cell: any) => typeof cell === 'string' && cell.toLowerCase().includes('grand total'))) {
+        grandRowIdx = r;
+        break;
+      }
+    }
+    if (grandRowIdx === -1) {
+      // Insert a new row at the end and label it as Grand Total
+      const sheetId = await this._getSheetIdByName(spreadsheetId, tabName);
+      const startIndex = values.length; // zero-based index after last row
+      await this.sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        resource: {
+          requests: [
+            {
+              insertDimension: {
+                range: { sheetId, dimension: 'ROWS', startIndex, endIndex: startIndex + 1 }
+              }
+            }
+          ]
+        }
+      });
+      grandRowIdx = startIndex; // the inserted row
+      const grandRowNumber = grandRowIdx + 1;
+      // Put a visible label to the left of numeric columns (column G is left of H/J block)
+      await this.sheets.spreadsheets.values.update({
+        spreadsheetId,
+        range: `${tabName}!G${grandRowNumber}:G${grandRowNumber}`,
+        valueInputOption: 'USER_ENTERED',
+        requestBody: { values: [['Grand Total']] }
+      });
+    }
+
+    const updates: any[] = [];
+    Object.entries(totals).forEach(([col, sum]) => {
+      const grandRowNumber = grandRowIdx + 1;
+      updates.push({ range: `${tabName}!${col}${grandRowNumber}:${col}${grandRowNumber}`, values: [[sum || 0]] });
+    });
+
+    if (updates.length) {
+      await this.sheets.spreadsheets.values.batchUpdate({
+        spreadsheetId,
+        resource: { valueInputOption: 'USER_ENTERED', data: updates }
+      });
     }
   }
 
@@ -563,11 +807,98 @@ export class IntegrationController {
         evacuee_sectoral_group: true
       }
     });
-
-    return evacReport || {};
+    if (!evacReport) return {} as any
+    // Aggregate demographics across rows (if multiple)
+    const demos = evacReport.evacuee_demographics || []
+    const sum = (arr: any[], key: string) => arr.reduce((a, b) => a + (Number(b?.[key]) || 0), 0)
+    const flattened = {
+      infant_male_cumulative: sum(demos, 'infant_male_cumulative'),
+      infant_male_now: sum(demos, 'infant_male_now'),
+      infant_female_cumulative: sum(demos, 'infant_female_cumulative'),
+      infant_female_now: sum(demos, 'infant_female_now'),
+      toddler_male_cumulative: sum(demos, 'toddler_male_cumulative'),
+      toddler_male_now: sum(demos, 'toddler_male_now'),
+      toddler_female_cumulative: sum(demos, 'toddler_female_cumulative'),
+      toddler_female_now: sum(demos, 'toddler_female_now'),
+      preschool_male_cumulative: sum(demos, 'preschool_male_cumulative'),
+      preschool_male_now: sum(demos, 'preschool_male_now'),
+      preschool_female_cumulative: sum(demos, 'preschool_female_cumulative'),
+      preschool_female_now: sum(demos, 'preschool_female_now'),
+      school_age_male_cumulative: sum(demos, 'school_age_male_cumulative'),
+      school_age_male_now: sum(demos, 'school_age_male_now'),
+      school_age_female_cumulative: sum(demos, 'school_age_female_cumulative'),
+      school_age_female_now: sum(demos, 'school_age_female_now'),
+      teenage_male_cumulative: sum(demos, 'teenage_male_cumulative'),
+      teenage_male_now: sum(demos, 'teenage_male_now'),
+      teenage_female_cumulative: sum(demos, 'teenage_female_cumulative'),
+      teenage_female_now: sum(demos, 'teenage_female_now'),
+      adult_male_cumulative: sum(demos, 'adult_male_cumulative'),
+      adult_male_now: sum(demos, 'adult_male_now'),
+      adult_female_cumulative: sum(demos, 'adult_female_cumulative'),
+      adult_female_now: sum(demos, 'adult_female_now'),
+      elderly_male_cumulative: sum(demos, 'elderly_male_cumulative'),
+      elderly_male_now: sum(demos, 'elderly_male_now'),
+      elderly_female_cumulative: sum(demos, 'elderly_female_cumulative'),
+      elderly_female_now: sum(demos, 'elderly_female_now'),
+    }
+    return { ...evacReport, ...flattened }
   }
 
-  async _mapAssistanceItems(spreadsheetId: string, tabName: string, targetRow: number, detailId: string, updateData: any[]) {
+  // Fetch all evacuation center reports for a detail and flatten demographics per report
+  async _getEvacuationReportsForDetail(detailId: string) {
+    const evacReports = await db.evacuation_center_report.findMany({
+      where: { detail_id: detailId },
+      include: {
+        evacuation_center_facilities: true,
+        evacuee_demographics: true,
+        evacuee_sectoral_group: true
+      }
+    });
+    const sum = (arr: any[], key: string) => arr.reduce((a, b) => a + (Number(b?.[key]) || 0), 0)
+    return evacReports.map((report: any) => {
+      const demos = report.evacuee_demographics || []
+      const flattened = {
+        infant_male_cumulative: sum(demos, 'infant_male_cumulative'),
+        infant_male_now: sum(demos, 'infant_male_now'),
+        infant_female_cumulative: sum(demos, 'infant_female_cumulative'),
+        infant_female_now: sum(demos, 'infant_female_now'),
+        toddler_male_cumulative: sum(demos, 'toddler_male_cumulative'),
+        toddler_male_now: sum(demos, 'toddler_male_now'),
+        toddler_female_cumulative: sum(demos, 'toddler_female_cumulative'),
+        toddler_female_now: sum(demos, 'toddler_female_now'),
+        preschool_male_cumulative: sum(demos, 'preschool_male_cumulative'),
+        preschool_male_now: sum(demos, 'preschool_male_now'),
+        preschool_female_cumulative: sum(demos, 'preschool_female_cumulative'),
+        preschool_female_now: sum(demos, 'preschool_female_now'),
+        school_age_male_cumulative: sum(demos, 'school_age_male_cumulative'),
+        school_age_male_now: sum(demos, 'school_age_male_now'),
+        school_age_female_cumulative: sum(demos, 'school_age_female_cumulative'),
+        school_age_female_now: sum(demos, 'school_age_female_now'),
+        teenage_male_cumulative: sum(demos, 'teenage_male_cumulative'),
+        teenage_male_now: sum(demos, 'teenage_male_now'),
+        teenage_female_cumulative: sum(demos, 'teenage_female_cumulative'),
+        teenage_female_now: sum(demos, 'teenage_female_now'),
+        adult_male_cumulative: sum(demos, 'adult_male_cumulative'),
+        adult_male_now: sum(demos, 'adult_male_now'),
+        adult_female_cumulative: sum(demos, 'adult_female_cumulative'),
+        adult_female_now: sum(demos, 'adult_female_now'),
+        elderly_male_cumulative: sum(demos, 'elderly_male_cumulative'),
+        elderly_male_now: sum(demos, 'elderly_male_now'),
+        elderly_female_cumulative: sum(demos, 'elderly_female_cumulative'),
+        elderly_female_now: sum(demos, 'elderly_female_now'),
+      }
+      return { ...report, ...flattened }
+    })
+  }
+
+  async _mapAssistanceItems(
+    spreadsheetId: string,
+    tabName: string,
+    targetRow: number,
+    detailId: string,
+    updateData: any[],
+    addTotalCb: (col: string, value: number) => void = () => {}
+  ) {
     const assistanceRecords = await db.assistance_records.findMany({
       where: { detail_id: detailId },
       include: {
@@ -592,26 +923,35 @@ export class IntegrationController {
               { range: `${tabName}!DH${targetRow}:DH${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!DI${targetRow}:DI${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DH', Number(quantity) || 0);
+            addTotalCb('DI', Number(cost) || 0);
           } else if (subCategory === 'HEB') {
             updateData.push(
               { range: `${tabName}!DJ${targetRow}:DJ${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!DK${targetRow}:DK${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DJ', Number(quantity) || 0);
+            addTotalCb('DK', Number(cost) || 0);
           } else if (subCategory === 'RTEF') {
             updateData.push(
               { range: `${tabName}!DL${targetRow}:DL${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!DM${targetRow}:DM${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DL', Number(quantity) || 0);
+            addTotalCb('DM', Number(cost) || 0);
           } else if (subCategory === 'RICE') {
             updateData.push(
               { range: `${tabName}!DN${targetRow}:DN${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!DO${targetRow}:DO${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DN', Number(quantity) || 0);
+            addTotalCb('DO', Number(cost) || 0);
           } else if (subCategory === 'Other Food Items') {
             updateData.push(
               { range: `${tabName}!DP${targetRow}:DP${targetRow}`, values: [[name]] },
               { range: `${tabName}!DR${targetRow}:DR${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DR', Number(cost) || 0);
           }
         }
         // Map Non-Food Items based on sub-category
@@ -621,51 +961,70 @@ export class IntegrationController {
               { range: `${tabName}!DS${targetRow}:DS${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!DT${targetRow}:DT${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DS', Number(quantity) || 0);
+            addTotalCb('DT', Number(cost) || 0);
           } else if (subCategory === 'Family Tent') {
             updateData.push(
               { range: `${tabName}!DU${targetRow}:DU${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!DV${targetRow}:DV${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DU', Number(quantity) || 0);
+            addTotalCb('DV', Number(cost) || 0);
           } else if (subCategory === 'Hygiene Kits') {
             updateData.push(
               { range: `${tabName}!DW${targetRow}:DW${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!DX${targetRow}:DX${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DW', Number(quantity) || 0);
+            addTotalCb('DX', Number(cost) || 0);
           } else if (subCategory === 'Kitchen Kits') {
             updateData.push(
               { range: `${tabName}!DY${targetRow}:DY${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!DZ${targetRow}:DZ${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('DY', Number(quantity) || 0);
+            addTotalCb('DZ', Number(cost) || 0);
           } else if (subCategory === 'Laminated Sacks') {
             updateData.push(
               { range: `${tabName}!EA${targetRow}:EA${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!EB${targetRow}:EB${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('EA', Number(quantity) || 0);
+            addTotalCb('EB', Number(cost) || 0);
           } else if (subCategory === 'Modular Tent') {
             updateData.push(
               { range: `${tabName}!EC${targetRow}:EC${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!ED${targetRow}:ED${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('EC', Number(quantity) || 0);
+            addTotalCb('ED', Number(cost) || 0);
           } else if (subCategory === 'Shelter Kits') {
             updateData.push(
               { range: `${tabName}!EE${targetRow}:EE${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!EF${targetRow}:EF${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('EE', Number(quantity) || 0);
+            addTotalCb('EF', Number(cost) || 0);
           } else if (subCategory === 'Sleeping Kits') {
             updateData.push(
               { range: `${tabName}!EG${targetRow}:EG${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!EH${targetRow}:EH${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('EG', Number(quantity) || 0);
+            addTotalCb('EH', Number(cost) || 0);
           } else if (subCategory === 'Water Container') {
             updateData.push(
               { range: `${tabName}!EI${targetRow}:EI${targetRow}`, values: [[quantity]] },
               { range: `${tabName}!EJ${targetRow}:EJ${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('EI', Number(quantity) || 0);
+            addTotalCb('EJ', Number(cost) || 0);
           } else if (subCategory === 'Other Non-Food Items') {
             updateData.push(
               { range: `${tabName}!EK${targetRow}:EK${targetRow}`, values: [[name]] },
               { range: `${tabName}!EM${targetRow}:EM${targetRow}`, values: [[cost]] }
             );
+            addTotalCb('EM', Number(cost) || 0);
           }
         }
         // Map other categories
@@ -675,39 +1034,54 @@ export class IntegrationController {
             { range: `${tabName}!EP${targetRow}:EP${targetRow}`, values: [[unitCost]] },
             { range: `${tabName}!EQ${targetRow}:EQ${targetRow}`, values: [[cost]] }
           );
+          addTotalCb('EO', Number(numBeneficiaries) || 0);
+          addTotalCb('EP', Number(unitCost) || 0);
+          addTotalCb('EQ', Number(cost) || 0);
         } else if (category === 'AKAP') {
           updateData.push(
             { range: `${tabName}!ER${targetRow}:ER${targetRow}`, values: [[numBeneficiaries]] },
             { range: `${tabName}!ES${targetRow}:ES${targetRow}`, values: [[unitCost]] },
             { range: `${tabName}!ET${targetRow}:ET${targetRow}`, values: [[cost]] }
           );
+          addTotalCb('ER', Number(numBeneficiaries) || 0);
+          addTotalCb('ES', Number(unitCost) || 0);
+          addTotalCb('ET', Number(cost) || 0);
         } else if (category === 'ECT') {
           updateData.push(
             { range: `${tabName}!EU${targetRow}:EU${targetRow}`, values: [[numBeneficiaries]] },
             { range: `${tabName}!EV${targetRow}:EV${targetRow}`, values: [[cost]] }
           );
+          addTotalCb('EU', Number(numBeneficiaries) || 0);
+          addTotalCb('EV', Number(cost) || 0);
         } else if (category === 'CFW') {
           updateData.push(
             { range: `${tabName}!EW${targetRow}:EW${targetRow}`, values: [[numBeneficiaries]] },
             { range: `${tabName}!EX${targetRow}:EX${targetRow}`, values: [[cost]] }
           );
+          addTotalCb('EW', Number(numBeneficiaries) || 0);
+          addTotalCb('EX', Number(cost) || 0);
         } else if (category === 'SLP') {
           updateData.push(
             { range: `${tabName}!EY${targetRow}:EY${targetRow}`, values: [[numBeneficiaries]] },
             { range: `${tabName}!EZ${targetRow}:EZ${targetRow}`, values: [[cost]] }
           );
+          addTotalCb('EY', Number(numBeneficiaries) || 0);
+          addTotalCb('EZ', Number(cost) || 0);
         } else if (category === 'LGU') {
           updateData.push(
             { range: `${tabName}!FC${targetRow}:FC${targetRow}`, values: [[cost]] }
           );
+          addTotalCb('FC', Number(cost) || 0);
         } else if (category === 'NGOs') {
           updateData.push(
             { range: `${tabName}!FD${targetRow}:FD${targetRow}`, values: [[cost]] }
           );
+          addTotalCb('FD', Number(cost) || 0);
         } else if (category === 'OTHERS') {
           updateData.push(
             { range: `${tabName}!FE${targetRow}:FE${targetRow}`, values: [[cost]] }
           );
+          addTotalCb('FE', Number(cost) || 0);
         }
       }
     }

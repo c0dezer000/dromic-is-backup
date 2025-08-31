@@ -81,7 +81,6 @@ export default function COIncidentDataTable({ incidents, onRefresh }: Props) {
             {expandedId === incident.id && (
               // Reuse the existing inline viewer for detail editing; the component exports default and is in lgu tables file
               // If you prefer a separate CO viewer, we can extract a shared viewer component.
-              // @ts-ignore - importing IncidentInlineViewer directly from file that also exports default component
               (React.createElement((require('@/components/incident-management/lgu/tables/IncidentDataTable') as any).default, { incidentId: incident.id }))
             )}
           </CardContent>

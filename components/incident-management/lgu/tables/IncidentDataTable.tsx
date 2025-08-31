@@ -157,6 +157,18 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
             setIsGenerating(false)
           }
         };
+    // Open narrative viewer in a new tab; user can download to Word from there
+        const handleGenerateNarrative = async () => {
+          setIsGenerating(true)
+          try {
+      window.open(`/reports/incidents/${encodeURIComponent(incident.id)}/narrative`, '_blank')
+          } catch (err) {
+            console.error('Error generating narrative', err)
+            toast.error('Error generating narrative')
+          } finally {
+            setIsGenerating(false)
+          }
+        }
         return (
           <Card key={incident.id} className="border rounded-lg mb-2">
             <CardHeader className="flex flex-row items-center justify-between">
@@ -173,6 +185,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
                 actions={[
                   { label: 'View Details', onClick: () => { /* open Reports & Analytics for this incident */ window.location.href = `/incidentmanagement?incidentId=${incident.id}` } },
                   { label: isGenerating ? 'Generating...' : 'Generate Report', onClick: () => { if (!isGenerating) handleGenerateReport() } },
+                  { label: 'Generate Narrative', onClick: () => { if (!isGenerating) handleGenerateNarrative() } },
                   { label: 'Delete', onClick: () => handleDeleteIncident(incident.id), danger: true },
                 ]}
               />
@@ -460,10 +473,10 @@ export function IncidentInlineViewer({
   // Normalize ALL details to PSGC codes so selects bind and display correctly.
   (normalized.incident_details || []).forEach((detail: any) => {
         // derive codes in correct order; also allow deriving parents from children when missing
-        let regionCode = findRegionCode(detail.region || detail.region_name || normalized.region || normalized.region_name || '')
-        let provinceCode = findProvinceCode(detail.province || detail.province_name || '', regionCode)
-        let cityCode = findCityCode(detail.city_municipality || detail.city_name || detail.city || '', provinceCode)
-        let barangayCode = findBarangayCode(detail.barangay || detail.barangay_name || '', cityCode)
+  let regionCode = findRegionCode(detail.region || detail.region_name || normalized.region || normalized.region_name || '')
+  let provinceCode = findProvinceCode(detail.province || detail.province_name || '', regionCode)
+  let cityCode = findCityCode(detail.city_municipality || detail.city_name || detail.city || '', provinceCode)
+  const barangayCode = findBarangayCode(detail.barangay || detail.barangay_name || '', cityCode)
 
         // Backfill parents from children if still missing
         if (!cityCode && barangayCode) {

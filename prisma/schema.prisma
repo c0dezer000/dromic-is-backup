@@ -33,10 +33,10 @@ model account {
   evacuation_center_report_evacuation_center_report_created_byToaccount   evacuation_center_report[] @relation("evacuation_center_report_created_byToaccount")
   evacuation_center_report_evacuation_center_report_validated_byToaccount evacuation_center_report[] @relation("evacuation_center_report_validated_byToaccount")
   incident_incident_created_byToaccount                                   incident[]                 @relation("incident_created_byToaccount")
-  incident_merged_by_incidents                                            incident[]                 @relation("incident_merged_byToaccount")
+  incident_incident_merged_byToaccount                                    incident[]                 @relation("incident_merged_byToaccount")
   incident_incident_last_modified_byToaccount                             incident[]                 @relation("incident_last_modified_byToaccount")
   incident_incident_validated_byToaccount                                 incident[]                 @relation("incident_validated_byToaccount")
-  incident_details_merged_by                                              incident_details[]         @relation("incident_details_merged_byToaccount")
+  incident_details_incident_details_merged_byToaccount                    incident_details[]         @relation("incident_details_merged_byToaccount")
   incident_details_incident_details_created_byToaccount                   incident_details[]         @relation("incident_details_created_byToaccount")
   incident_details_incident_details_validated_byToaccount                 incident_details[]         @relation("incident_details_validated_byToaccount")
   incident_team_deployment                                                incident_team_deployment[]
@@ -275,7 +275,6 @@ model incident {
   disaster_type                                                    String?            @db.VarChar(50)
   incident_name                                                    String?            @db.VarChar(255)
   overall_status                                                   String?            @db.VarChar(20)
-  reported_datetime                                                DateTime?          @db.Timestamp(0)
   summary                                                          String?            @db.VarChar(500)
   created_by                                                       String?            @db.Uuid
   created_at                                                       DateTime?          @db.Timestamp(0)
@@ -294,32 +293,30 @@ model incident {
   incident_type                                                    String?            @db.VarChar(50)
   region                                                           Json?
   validation_thread                                                Json?
-  total_affected_families                                          Int?
-  total_affected_individuals                                       Int?
-  total_families_4ps                                               Int?
-  total_partially_damaged                                          Int?
-  total_totally_damaged                                            Int?
+  reported_datetime                                                DateTime?          @db.Timestamp(0)
   merged_into                                                      String?            @db.Uuid
   is_merged                                                        Boolean?           @default(false)
   merged_by                                                        String?            @db.Uuid
   merged_at                                                        DateTime?          @db.Timestamp(6)
   merge_notes                                                      String?
-  original_incident_id                                             String?            @db.Uuid
+  total_affected_families                                          Int?               @default(0)
+  total_affected_individuals                                       Int?               @default(0)
+  total_families_4ps                                               Int?               @default(0)
+  total_partially_damaged                                          Int?               @default(0)
+  total_totally_damaged                                            Int?               @default(0)
   account_incident_created_byToaccount                             account?           @relation("incident_created_byToaccount", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "created_by_fk")
-  account_incident_merged_byToaccount                              account?           @relation("incident_merged_byToaccount", fields: [merged_by], references: [id], onUpdate: NoAction, map: "fk_incident_merged_by")
-  parent_incident                                                  incident?          @relation("IncidentMerge", fields: [merged_into], references: [id], onUpdate: NoAction, map: "fk_incident_merged_into")
-  merged_incidents                                                 incident[]         @relation("IncidentMerge")
-  original_incident                                                incident?          @relation("IncidentOriginal", fields: [original_incident_id], references: [id], onUpdate: NoAction, map: "fk_incident_original")
-  derived_incidents                                                incident[]         @relation("IncidentOriginal")
+  account_incident_merged_byToaccount                              account?           @relation("incident_merged_byToaccount", fields: [merged_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incident_merged_by_account")
+  parent_incident                                                  incident?          @relation("incident_parent", fields: [merged_into], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incident_merged_into")
+  merged_incidents                                                 incident[]         @relation("incident_parent")
   account_incident_last_modified_byToaccount                       account?           @relation("incident_last_modified_byToaccount", fields: [last_modified_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   account_incident_validated_byToaccount                           account?           @relation("incident_validated_byToaccount", fields: [validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  incident_details                                                 incident_details[]
+  incident_details_incident_details_merged_intoToincident          incident_details[] @relation("incident_details_merged_intoToincident")
   incident_details_incident_details_original_incident_idToincident incident_details[] @relation("incident_details_original_incident_idToincident")
   qrt_assignment                                                   qrt_assignment[]
 
   @@index([overall_status], map: "idx_incident_status")
-  @@index([merged_into], map: "idx_incident_merged_into")
   @@index([is_merged], map: "idx_incident_is_merged")
+  @@index([merged_into], map: "idx_incident_merged_into")
 }
 
 model incident_damaged_houses_assessment {
@@ -360,27 +357,26 @@ model incident_details {
   validation_thread                                        Json?
   district                                                 String?                              @db.VarChar(100)
   incident_type                                            String?                              @db.VarChar(20)
-  is_merged                                                Boolean?                             @default(false)
-  merge_notes                                              String?
-  merged_at                                                DateTime?                            @db.Timestamp(6)
-  merged_by                                                String?                              @db.Uuid
-  merged_into                                              String?                              @db.Uuid
   original_incident_id                                     String?                              @db.Uuid
+  merged_into                                              String?                              @db.Uuid
+  is_merged                                                Boolean?                             @default(false)
+  merged_by                                                String?                              @db.Uuid
+  merged_at                                                DateTime?                            @db.Timestamp(6)
+  merge_notes                                              String?
   assistance_records                                       assistance_records[]
   evacuation_center_report                                 evacuation_center_report[]
   incident_damaged_houses_assessment                       incident_damaged_houses_assessment[]
-  account_incident_details_merged_byToaccount              account?                             @relation("incident_details_merged_byToaccount", fields: [merged_by], references: [id], onUpdate: NoAction, map: "merged_by_fk")
-  incident                                                 incident?                            @relation(fields: [merged_into], references: [id], onUpdate: NoAction, map: "merged_into_fk")
-  incident_incident_details_original_incident_idToincident incident?                            @relation("incident_details_original_incident_idToincident", fields: [original_incident_id], references: [id], onUpdate: NoAction, map: "fk_incident_details_original")
+  account_incident_details_merged_byToaccount              account?                             @relation("incident_details_merged_byToaccount", fields: [merged_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incident_details_merged_by_account")
+  incident_incident_details_merged_intoToincident          incident?                            @relation("incident_details_merged_intoToincident", fields: [merged_into], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incident_details_merged_into")
+  incident_incident_details_original_incident_idToincident incident?                            @relation("incident_details_original_incident_idToincident", fields: [original_incident_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incident_details_original_incident")
   account_incident_details_created_byToaccount             account?                             @relation("incident_details_created_byToaccount", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   account_incident_details_validated_byToaccount           account?                             @relation("incident_details_validated_byToaccount", fields: [validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   incident_details_media                                   incident_details_media[]
 
   @@index([detail_status], map: "idx_incident_details_status")
-  @@index([merged_into], map: "idx_incident_details_merged_into")
-  @@index([merged_by], map: "idx_incident_details_merged_by")
   @@index([is_merged], map: "idx_incident_details_is_merged")
-  @@index([original_incident_id], map: "idx_incident_details_original_incident")
+  @@index([merged_into], map: "idx_incident_details_merged_into")
+  @@index([original_incident_id], map: "idx_incident_details_original_incident_id")
 }
 
 model incident_details_media {
