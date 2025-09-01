@@ -74,8 +74,8 @@ export default function IncidentDashboardCO() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6 relative">
-      <div className="max-w-7xl mx-auto">
+    <div className="space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Cluster/CO — Incident Management</h1>
           <p className="text-gray-600 mt-2">CO users can view, validate, and consolidate incidents across LGUs.</p>
@@ -130,7 +130,7 @@ export default function IncidentDashboardCO() {
           </Card>
         </div>
 
-        <div className="bg-white rounded-xl shadow p-8">
+  <div className="bg-white rounded-xl shadow">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-2xl font-semibold">Incidents</h2>
             <div className="flex gap-2 items-center">

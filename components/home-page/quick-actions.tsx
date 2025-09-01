@@ -32,7 +32,7 @@ export function QuickActions({ userLevel, isCompact = false }: QuickActionsProps
         title: 'Incident Management',
         description: 'Report and manage disaster incidents',
         icon: AlertTriangle,
-        href: '/incidentmanagement',
+  href: '/dashboard/incident-management',
         color: 'bg-red-50 border-red-200 text-red-700',
         buttonColor: 'bg-red-600 hover:bg-red-700',
         badge: 'Critical',
@@ -127,7 +127,7 @@ export function QuickActions({ userLevel, isCompact = false }: QuickActionsProps
       title: 'Report Incident',
       description: 'Quickly report a new incident',
       icon: Plus,
-      action: () => router.push('/incidentmanagement'),
+  action: () => router.push('/dashboard/incident-management'),
       color: 'bg-red-600 hover:bg-red-700 text-white'
     },
     {

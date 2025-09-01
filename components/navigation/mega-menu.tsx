@@ -106,7 +106,7 @@ const megaMenuConfig: Record<string, MegaMenuConfig> = {
           },
           {
             label: 'Merge Incidents',
-            href: '/incidentmanagement/merge',
+            href: '/dashboard/incident-management/merge',
             description: 'Merge related incidents',
             icon: Package,
             badge: 'New'

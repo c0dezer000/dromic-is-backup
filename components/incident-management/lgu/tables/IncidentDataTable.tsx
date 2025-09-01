@@ -183,7 +183,7 @@ const IncidentDataTable = ({ incidents, onRefresh }: IncidentDataTableProps) => 
               </CardTitle>
               <ActionMenu
                 actions={[
-                  { label: 'View Details', onClick: () => { /* open Reports & Analytics for this incident */ window.location.href = `/incidentmanagement?incidentId=${incident.id}` } },
+                  { label: 'View Details', onClick: () => { /* open Reports & Analytics for this incident */ window.location.href = `/dashboard/incident-management?incidentId=${incident.id}` } },
                   { label: isGenerating ? 'Generating...' : 'Generate Report', onClick: () => { if (!isGenerating) handleGenerateReport() } },
                   { label: 'Generate Narrative', onClick: () => { if (!isGenerating) handleGenerateNarrative() } },
                   { label: 'Delete', onClick: () => handleDeleteIncident(incident.id), danger: true },

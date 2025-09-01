@@ -109,18 +109,18 @@ export default function IncidentDashboardFO() {
   }
 
   const handleMergeRedirect = () => {
-    router.push('/incidentmanagement/merge')
+  router.push('/dashboard/incident-management/merge')
   }
 
   // Get available incidents for merging (non-merged, active LGU incidents)
   const mergableIncidents = incidents.filter(inc => !inc.is_merged && inc.created_by_office !== 'FO')
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6 relative">
+    <div className="space-y-6">
       {/* Logout Button aligned to top right */}
       <button
         onClick={() => signOut()}
-        className="absolute top-0 right-0 mt-4 mr-4 px-4 py-2 bg-red-600 text-white rounded-lg shadow hover:bg-red-700 transition-colors"
+        className="absolute top-0 right-0 mt-4 mr-4 px-3 py-1.5 bg-red-600 text-white rounded-md shadow hover:bg-red-700 transition-colors"
       >
         Logout
       </button>
@@ -138,7 +138,7 @@ export default function IncidentDashboardFO() {
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto">
+  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Field Office — Incident Management</h1>
           <p className="text-gray-600 mt-2">Field officers can view and merge incidents within their region.</p>
@@ -193,9 +193,9 @@ export default function IncidentDashboardFO() {
           </Card>
         </div>
 
-        <div className="bg-white rounded-xl shadow p-8">
+        <div className="bg-white rounded-xl shadow">
           <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val)}>
-            <div className="p-4 border-b">
+            <div className="p-3 border-b">
               <TabsList className="grid grid-cols-4 gap-2">
                 <TabsTrigger value="my-reports">My Reports</TabsTrigger>
                 <TabsTrigger value="submit-reports">Submit Reports</TabsTrigger>
@@ -204,7 +204,7 @@ export default function IncidentDashboardFO() {
               </TabsList>
             </div>
 
-            <TabsContent value="my-reports" className="p-6">
+            <TabsContent value="my-reports" className="p-4">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-2xl font-semibold">My Region Incidents</h2>
                 <div className="flex gap-2">
@@ -225,12 +225,12 @@ export default function IncidentDashboardFO() {
               />
             </TabsContent>
 
-            <TabsContent value="submit-reports" className="p-6">
+            <TabsContent value="submit-reports" className="p-4">
               <h2 className="text-2xl font-semibold mb-2">Submit Incident Report</h2>
               <p className="text-gray-600">Field Office users cannot submit full incident reports from this dashboard. Please use the LGU portal or contact your LGU counterpart.</p>
             </TabsContent>
 
-            <TabsContent value="validation-workflow" className="p-6">
+            <TabsContent value="validation-workflow" className="p-4">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-2xl font-bold">Validation Workflow</h2>
@@ -240,7 +240,7 @@ export default function IncidentDashboardFO() {
               <FOIncidentDataTable incidents={incidents.filter(i => (i as any).has_rejected_details)} onRefresh={refresh} />
             </TabsContent>
 
-            <TabsContent value="reports-analytics" className="p-6">
+            <TabsContent value="reports-analytics" className="p-4">
               {incidentId ? (
                 <ReportsAnalyticsPanel incidentId={incidentId} isLGU={false} />
               ) : (

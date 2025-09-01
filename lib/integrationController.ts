@@ -343,8 +343,8 @@ export class IntegrationController {
           }
         });
 
-        const lastRow = values.length; // count of populated rows in search range
-        let writeRow = matchingRows.length > 0 ? Math.max(...matchingRows) + 1 : (lastRow + 1 || 1);
+  const lastRow = values.length; // count of populated rows in search range
+  const writeRow = matchingRows.length > 0 ? Math.max(...matchingRows) + 1 : (lastRow + 1 || 1);
         if (matchingRows.length > 0 && detail.city_municipality) {
           const cityKey = String(detail.city_municipality);
           const header = Math.min(...matchingRows);

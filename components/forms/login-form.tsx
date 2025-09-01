@@ -81,7 +81,27 @@ export function LoginForm() {
         toast.success('Signed in successfully. Redirecting...')
         // Add a small delay to show success state
         await new Promise(resolve => setTimeout(resolve, 500))
-        router.push('/dashboard')
+
+        try {
+          const resp = await fetch('/api/auth/session')
+          const session = await resp.json()
+          const position = (session?.user?.userLevel?.position || '').toString().toLowerCase()
+
+          const routeMap: Record<string, string> = {
+            lgu: '/dashboard/home',
+            municipal: '/dashboard/home',
+            provincial: '/dashboard/home',
+            regional: '/dashboard',
+            national: '/dashboard',
+            admin: '/dashboard',
+            co: '/dashboard/incident-management',
+          }
+
+          const target = routeMap[position] || '/dashboard'
+          router.push(target)
+        } catch (err) {
+          router.push('/dashboard')
+        }
       }
     } catch (error) {
       console.error('Login error:', error)

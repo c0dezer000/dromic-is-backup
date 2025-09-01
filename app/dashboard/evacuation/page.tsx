@@ -246,8 +246,8 @@ export default function NewEvacuationCenterPage() {
   // Page is focused on adding an evacuation center only; dashboard/stat cards removed.
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6 relative">
-      <div className="max-w-7xl mx-auto">
+    <div className="space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
           <div className="flex items-center gap-4 mb-4">
             <Button variant="outline" onClick={handleBack} className="flex items-center gap-2">

@@ -122,7 +122,7 @@ export default async function HomePage() {
           <div className="bg-white border border-gray-200 rounded-lg p-4">
             <h3 className="font-semibold text-gray-900 mb-3">Quick Actions</h3>
             <div className="space-y-2">
-              <Link href="/incidentmanagement">
+                    <Link href="/dashboard/incident-management">
                 <Button variant="outline" className="w-full justify-start text-sm">
                   <AlertTriangle className="h-4 w-4 mr-2" />
                   Incident Management

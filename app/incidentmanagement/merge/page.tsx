@@ -181,7 +181,7 @@ export default function MergePage() {
   };
 
   const handleBackToList = () => {
-    router.push('/incidentmanagement');
+    router.push('/dashboard/incident-management');
   };
 
   // Auto-populate merge form with common data from selected incidents
@@ -204,7 +204,7 @@ export default function MergePage() {
   }, [selectedIncidents, incidents]);
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6 relative">
+    <div className="space-y-6">
       {/* Notification */}
       {notification && (
         <div className={`fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg ${
@@ -219,7 +219,7 @@ export default function MergePage() {
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto">
+  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Incident Merging</h1>
           <p className="text-gray-600 mt-2">Select and merge related incidents to consolidate reporting.</p>
@@ -274,8 +274,8 @@ export default function MergePage() {
           </Card>
         </div>
 
-        {/* Main Content with Tabs */}
-        <div className="bg-white rounded-xl shadow">
+  {/* Main Content with Tabs */}
+  <div className="bg-white rounded-xl shadow">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <div className="p-6 border-b">
               <TabsList className="grid w-full grid-cols-2">

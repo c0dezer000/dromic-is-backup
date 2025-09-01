@@ -2,7 +2,6 @@ import LGUIncidentDashboard from '@/components/incident-management/lgu/dashboard
 import FOIncidentDashboard from '@/components/incident-management/fo/dashboard/IncidentDashboard'
 import COIncidentDashboard from '@/components/incident-management/co/dashboard/IncidentDashboard'
 import { auth } from '@/lib/auth'
-import { Suspense } from 'react'
 
 export default async function IncidentManagementPage() {
   const session = await auth()
@@ -13,11 +12,9 @@ export default async function IncidentManagementPage() {
   const isCO = position === 'co' || position.includes('co') || position.includes('central') || position.includes('national') || position.includes('regional')
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-7xl mx-auto">
-        <Suspense fallback={<div>Loading...</div>}>
-          {isFO ? <FOIncidentDashboard /> : isCO ? <COIncidentDashboard /> : <LGUIncidentDashboard />}
-        </Suspense>
+    <div className="space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {isFO ? <FOIncidentDashboard /> : isCO ? <COIncidentDashboard /> : <LGUIncidentDashboard />}
       </div>
     </div>
   )

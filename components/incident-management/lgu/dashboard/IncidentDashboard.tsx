@@ -112,15 +112,15 @@ export default function IncidentDashboard() {
 
   // ...existing code...
   return (
-    <div className="min-h-screen bg-gray-50 p-6 relative">
+    <div className="space-y-6">
       {/* Logout Button aligned to top right */}
       <button
         onClick={() => signOut()}
-        className="absolute top-0 right-0 mt-4 mr-4 px-4 py-2 bg-red-600 text-white rounded-lg shadow hover:bg-red-700 transition-colors"
+        className="absolute top-0 right-0 mt-4 mr-4 px-3 py-1.5 bg-red-600 text-white rounded-md shadow hover:bg-red-700 transition-colors"
       >
         Logout
       </button>
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* User Details */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">DROMIC-IS Incident Management</h1>
@@ -185,10 +185,10 @@ export default function IncidentDashboard() {
             setActiveTab(val);
             // Clear incidentId from URL when switching away from reports-analytics
             if (val !== 'reports-analytics' && incidentId) {
-              router.push('/incidentmanagement');
+              router.push('/dashboard/incident-management');
             }
           }}>
-            <div className="p-4 border-b">
+            <div className="p-3 border-b">
               <TabsList className="grid grid-cols-4 gap-2">
                 <TabsTrigger value="my-reports">My Reports</TabsTrigger>
                 <TabsTrigger value="submit-reports">Submit Reports</TabsTrigger>
@@ -197,7 +197,7 @@ export default function IncidentDashboard() {
               </TabsList>
             </div>
 
-            <TabsContent value="my-reports" className="p-6">
+            <TabsContent value="my-reports" className="p-4">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-2xl font-bold">My Incident Reports</h2>
@@ -215,7 +215,7 @@ export default function IncidentDashboard() {
               <IncidentDataTable incidents={incidents} onRefresh={refreshIncidents} />
             </TabsContent>
 
-            <TabsContent value="submit-reports" className="p-6">
+            <TabsContent value="submit-reports" className="p-4">
               <h2 className="text-2xl font-bold mb-2">Submit Incident Report</h2>
               <p className="text-gray-500 mb-6">Fill out the form below to submit a new incident detail report for your jurisdiction.</p>
               <IncidentDetailForm
@@ -224,7 +224,7 @@ export default function IncidentDashboard() {
               />
             </TabsContent>
 
-            <TabsContent value="validation-workflow" className="p-6">
+            <TabsContent value="validation-workflow" className="p-4">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-2xl font-bold">Validation Workflow</h2>
@@ -249,14 +249,14 @@ export default function IncidentDashboard() {
               <IncidentDataTable incidents={incidents.filter(i => (i as any).has_rejected_details)} onRefresh={refreshIncidents} />
             </TabsContent>
 
-            <TabsContent value="reports-analytics" className="p-6">
+            <TabsContent value="reports-analytics" className="p-4">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-2xl font-bold">Reports & Analytics</h2>
                   <p className="text-gray-500">Detailed incident reports and analytics</p>
                 </div>
                 {incidentId && (
-                  <Button variant="outline" onClick={() => { router.push('/incidentmanagement'); setActiveTab('my-reports'); }}>
+                  <Button variant="outline" onClick={() => { router.push('/dashboard/incident-management'); setActiveTab('my-reports'); }}>
                     Back to Reports
                   </Button>
                 )}

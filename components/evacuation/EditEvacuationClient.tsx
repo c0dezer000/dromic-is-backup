@@ -143,7 +143,7 @@ export default function EditEvacuationClient({ id }: { id: string }) {
         const incidentId = data.incident_id || data.incidentId || ''
         const detailId = data.detail_id || data.detailId || ''
         if (incidentId) {
-          router.push(`/incidentmanagement?incidentId=${encodeURIComponent(incidentId)}&panel=evacuation-center${detailId ? `&detailId=${encodeURIComponent(detailId)}` : ''}`)
+          router.push(`/dashboard/incident-management?incidentId=${encodeURIComponent(incidentId)}&panel=evacuation-center${detailId ? `&detailId=${encodeURIComponent(detailId)}` : ''}`)
         }
       } else {
         toast.error(json?.error || 'Update failed')

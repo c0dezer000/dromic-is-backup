@@ -131,7 +131,7 @@ export default async function DashboardPage() {
                 <div className="text-sm text-neutral-500 leading-5">Manage your account information</div>
               </button>
               <Link
-                href="/incidentmanagement"
+                href="/dashboard/incident-management"
                 className="w-full block text-left p-3 rounded-lg border border-neutral-300 hover:bg-red-100 hover:border-red-300 transition-colors"
               >
                 <div className="font-medium text-red-700 text-base leading-6">Incident Management</div>

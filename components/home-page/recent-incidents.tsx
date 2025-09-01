@@ -70,7 +70,7 @@ export function RecentIncidents({ initialIncidents, autoRefreshInterval = 60000 
 
   // Function to navigate to incident details
   const viewIncidentDetails = (id: string) => {
-    router.push(`/incidentmanagement/incidents/${id}`)
+  router.push(`/dashboard/incident-management/incidents/${id}`)
   }
 
   // Get color scheme based on alert level
