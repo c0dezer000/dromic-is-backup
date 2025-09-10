@@ -4,34 +4,101 @@ import { db } from '@/lib/db'
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth()
-    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const session = await auth();
+    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { searchParams } = new URL(req.url)
-    const incidentId = searchParams.get('incidentId')
-    const detailId = searchParams.get('detailId')
-    const reportId = searchParams.get('id')
+    const { searchParams } = new URL(req.url);
+    const withIncidents = searchParams.get('withIncidents');
+    if (withIncidents) {
+      // Determine user level and jurisdiction
+      const userLevel = session.user.userLevel?.position?.toLowerCase() || '';
+      let city = null;
+      let province = null;
 
-    let whereCondition: any = {}
+      if (userLevel === 'lgu') {
+        // Get city from profile (province not included)
+        const profile = await db.profile.findUnique({
+          where: { id: session.user.profileId },
+          select: { city: true },
+        });
+        city = profile?.city;
+      }
+
+      // Dashboard: return all incidents with at least one evacuation center
+      const incidents = await db.incident.findMany({
+        where: {
+          incident_details_incident_details_original_incident_idToincident: {
+            some: {
+              evacuation_center_report: {
+                some:
+                  userLevel === 'lgu' && city
+                    ? { address: { contains: city, mode: 'insensitive' } }
+                    : {},
+              },
+            },
+          },
+        },
+        include: {
+          incident_details_incident_details_original_incident_idToincident: {
+            include: {
+              evacuation_center_report: true,
+            },
+          },
+        },
+        orderBy: { created_at: 'desc' },
+      });
+      // Flatten for dashboard table
+      const result = incidents.map((incident) => ({
+        id: incident.id,
+        name: incident.incident_name,
+        date: incident.created_at?.toISOString().slice(0, 10) || '',
+        status: incident.status,
+        evacuationCenters: (incident.incident_details_incident_details_original_incident_idToincident || []).flatMap((d: any) =>
+          (d.evacuation_center_report || [])
+            .filter((ec: any) => {
+              if (userLevel === 'lgu' && city) {
+                // LGU: Only show ECs matching city
+                return ec.address && ec.address.toLowerCase().includes(city.toLowerCase());
+              }
+              // FO: show all
+              return true;
+            })
+            .map((ec: any) => ({
+              id: ec.evacuation_report_id,
+              name: ec.name_of_evacuation_center,
+              status: ec.evacuation_center_status,
+              capacity: ec.capacity,
+              address: ec.address,
+            }))
+        ),
+      }));
+      return NextResponse.json({ ok: true, incidents: result });
+    }
+
+    const incidentId = searchParams.get('incidentId');
+    const detailId = searchParams.get('detailId');
+    const reportId = searchParams.get('id');
+
+    let whereCondition: any = {};
 
     if (reportId) {
-      whereCondition.evacuation_report_id = reportId
+      whereCondition.evacuation_report_id = reportId;
     } else if (detailId) {
-      whereCondition.detail_id = detailId
+      whereCondition.detail_id = detailId;
     } else if (incidentId) {
       // Find evacuation centers linked to incident details of this incident
       const incidentDetails = await db.incident_details.findMany({
         where: { incident_id: incidentId },
-        select: { id: true }
-      })
-      const detailIds = incidentDetails.map(d => d.id)
+        select: { id: true },
+      });
+      const detailIds = incidentDetails.map((d) => d.id);
       if (detailIds.length > 0) {
-        whereCondition.detail_id = { in: detailIds }
+        whereCondition.detail_id = { in: detailIds };
       } else {
-        return NextResponse.json({ ok: true, reports: [] })
+        return NextResponse.json({ ok: true, reports: [] });
       }
     } else {
-      return NextResponse.json({ error: 'Missing required parameter: incidentId, detailId, or id' }, { status: 400 })
+      return NextResponse.json({ error: 'Missing required parameter: incidentId, detailId, or id' }, { status: 400 });
     }
 
     const reports = await db.evacuation_center_report.findMany({
@@ -48,20 +115,20 @@ export async function GET(req: NextRequest) {
             barangay: true,
             city_municipality: true,
             province: true,
-            region: true
-          }
-        }
+            region: true,
+          },
+        },
       },
-      orderBy: { created_at: 'desc' }
-    })
+      orderBy: { created_at: 'desc' },
+    });
 
-    return NextResponse.json({ ok: true, reports })
+    return NextResponse.json({ ok: true, reports });
   } catch (err: any) {
-    console.error('GET /api/evacuation-centers error', err)
+    console.error('GET /api/evacuation-centers error', err);
     if (err && typeof err === 'object' && 'code' in err && err.code === 'P1001') {
-      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 })
+      return NextResponse.json({ error: 'Database unavailable' }, { status: 503 });
     }
-    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 })
+    return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });
   }
 }
 
