@@ -50,21 +50,11 @@ async function hydrateIncident(id: string) {
   return copy
   })
 
-  // Filter out truly empty details (no location, zero counts, no summary)
-  const nonEmptyDetails = mappedDetails.filter((det: any) => {
-    const isBlank = (v: any) => v == null || String(v).trim() === ''
-    const missingBarangay = isBlank(det.barangay)
-    const zeroNums = Number(det.affected_families || 0) === 0
-      && Number(det.affected_individuals || 0) === 0
-      && Number(det.families_4ps || 0) === 0
-      && Number(det.partially_damaged || 0) === 0
-      && Number(det.totally_damaged || 0) === 0
-    const noSummary = isBlank(det.summary)
-    return !(missingBarangay && zeroNums && noSummary)
-  })
+  // Do not filter out any details; return all
+  const allDetails = mappedDetails;
 
-  const total_affected_families = nonEmptyDetails.reduce((sum: number, x: any) => sum + (x.affected_families || 0), 0)
-  const total_affected_individuals = nonEmptyDetails.reduce((sum: number, x: any) => sum + (x.affected_individuals || 0), 0)
+  const total_affected_families = allDetails.reduce((sum: number, x: any) => sum + (x.affected_families || 0), 0)
+  const total_affected_individuals = allDetails.reduce((sum: number, x: any) => sum + (x.affected_individuals || 0), 0)
 
   const createdBy = (incident as any).account_incident_created_byToaccount
   const created_by_name = createdBy?.profile
@@ -72,7 +62,7 @@ async function hydrateIncident(id: string) {
     : createdBy?.username || createdBy?.email || 'Unknown'
   const created_by_office = createdBy?.user_level?.position || 'Unknown'
   // Compute a fallback detail that the UI can use when the incident record itself lacks location/summary/totals
-  const fallbackDetail = nonEmptyDetails[0] || null
+  const fallbackDetail = allDetails[0] || null
   const fallbackLocation = fallbackDetail ? {
     region: fallbackDetail.region || null,
     province: fallbackDetail.province || null,
@@ -83,10 +73,10 @@ async function hydrateIncident(id: string) {
 
   return {
     ...incident,
-    incident_details: nonEmptyDetails,
-    total_details: nonEmptyDetails.length,
-    validated_details: nonEmptyDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() === 'validated').length,
-    pending_details: nonEmptyDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
+    incident_details: allDetails,
+    total_details: allDetails.length,
+    validated_details: allDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() === 'validated').length,
+    pending_details: allDetails.filter((d: any) => (d.detail_status || '').toString().toLowerCase() !== 'validated').length,
     total_affected_families,
     total_affected_individuals,
     region: normalizeLocation(incident.region, true),
@@ -97,7 +87,7 @@ async function hydrateIncident(id: string) {
       fallbackLocation,
       fallbackSummary,
       totals: {
-        detailsCount: nonEmptyDetails.length,
+        detailsCount: allDetails.length,
         affectedFamilies: total_affected_families,
         affectedIndividuals: total_affected_individuals,
       }
